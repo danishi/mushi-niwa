@@ -1,6 +1,6 @@
 /**
  * にわに ときどき 来る「おきゃくさん」。育てる ことは できないが、見つけて タップすると ずかんに のる。
- * 事実は docs/visitors-research.md（-2〜-8 も）の 出典つき 調査に もとづく。
+ * 事実は docs/visitors-research.md（-2〜-9 も）の 出典つき 調査に もとづく。
  */
 export type VisitorId =
   | 'shiokara'
@@ -32,7 +32,14 @@ export type VisitorId =
   | 'herakuresu'
   | 'ooenmahanmyou'
   | 'mimizu'
-  | 'ashidakagumo';
+  | 'ashidakagumo'
+  | 'tamamushi'
+  | 'konohamushi'
+  | 'amagaeru'
+  | 'miyamakuwagata'
+  | 'minminzemi'
+  | 'mitsubachi'
+  | 'kirigirisu';
 
 export interface VisitorDef {
   id: VisitorId;
@@ -49,8 +56,8 @@ export interface VisitorDef {
   flier: boolean;
   /** 来る 時間（夜は 暗いので night と any の 子だけ） */
   time: 'day' | 'night' | 'any';
-  /** いる あいだ ときどき 鳴く */
-  call?: 'cicada' | 'chirp';
+  /** いる あいだ ときどき 鳴く（cicada: アブラゼミ / minmin: ミンミンゼミ / chirp: コオロギ / gichon: キリギリス / croak: カエル） */
+  call?: 'cicada' | 'minmin' | 'chirp' | 'gichon' | 'croak';
   /** 豆知識（ルビ記法） */
   facts: string[];
   notInsect?: string;
@@ -788,6 +795,203 @@ export const VISITORS: Record<VisitorId, VisitorDef> = {
       'https://en.wikipedia.org/wiki/Heteropoda_venatoria',
     ],
   },
+  tamamushi: {
+    id: 'tamamushi',
+    name: 'ヤマトタマムシ',
+    kana: 'やまとたまむし',
+    scientific: 'Chrysochroa fulgidissima',
+    where: 'post',
+    react: 'fly',
+    flier: true,
+    time: 'day',
+    facts: [
+      'みどりいろに ぴかぴか ひかる からだに、あかむらさきの すじが 2ほん あるよ。みる むきで いろが かわって みえるんだ',
+      'あつい はれた ひの ひるまに、{木|き}の たかい ところを びゅんびゅん とびまわるよ',
+      '{幼虫|ようちゅう}は かれた {木|き}の なかを たべて すすみ、2〜3ねん かけて おとなに なるよ',
+      'むかしの ひとは この はねで おてらの たからものを かざったよ。いろが ずっと かわらないんだ',
+    ],
+    caution:
+      '本州・四国・九州の平地から低山の林にすむ、日本最大級のタマムシです。幼虫は弱った木や枯れ木の中で2〜3年かけて育つため、エノキやケヤキなどの古木・枯れ木が残る林が大切です。成虫は捕まえずに観察しましょう。美しい色は色素ではなく、はねの表面の薄い層が光を干渉させる「構造色」です。',
+    color: '#1f9a55',
+    scale: 1.6,
+    sources: [
+      'https://www.honda.co.jp/outdoor/knowledge/adventure/picture-book/yamatotamamushi/',
+      'https://kotobank.jp/word/%E3%81%9F%E3%81%BE%E3%82%80%E3%81%97-1821638',
+      'https://www.kobe-np.co.jp/rentoku/insects/reference/31.html',
+      'https://en.wikipedia.org/wiki/Chrysochroa_fulgidissima',
+      'https://kaken.nii.ac.jp/en/report/KAKENHI-PROJECT-22340121/223401212012jisseki',
+    ],
+  },
+
+  konohamushi: {
+    id: 'konohamushi',
+    name: 'コノハムシ',
+    kana: 'このはむし',
+    scientific: 'Phyllium sp.',
+    where: 'post',
+    react: 'stay',
+    flier: false,
+    time: 'any',
+    facts: [
+      'からだも あしも ひらたくて、{木|き}の はっぱに そっくり。はっぱの すじの ような もようまで あるよ',
+      'あるく ときは からだを ゆらゆら させて、かぜに ゆれる はっぱの まねを するよ',
+      'ナナフシの なかまだよ。はっぱの ような のは メス。オスは ほそくて、はねで とべるんだ',
+      'たまごは ちいさな たねの よう。メスは {木|き}の うえから じめんへ ぽとんと おとすよ',
+    ],
+    abroad: 'コノハムシは にほんには いないよ。みなみの ほうの、ひがしなんアジアなどの あつい もりに すんで いるんだ',
+    caution:
+      '南アジア・東南アジアからニューギニア・オーストラリア北部の熱帯林にすむ、ナナフシ目コノハムシ科の昆虫です。日本の野外にはいません。農作物や樹木の害虫になるおそれがあるため、生きたまま日本に持ち込むことは植物防疫法で禁止されています（違反すると罰則があります）。旅行先で見つけても持ち帰らないでください。',
+    color: '#7fae3e',
+    scale: 1.5,
+    sources: [
+      'https://en.wikipedia.org/wiki/Phylliidae',
+      'https://ja.wikipedia.org/wiki/%E3%82%B3%E3%83%8E%E3%83%8F%E3%83%A0%E3%82%B7',
+      'https://www.kqed.org/science/1947830/these-giant-leaf-insects-will-sway-your-heart',
+      'https://www.maff.go.jp/pps/j/trip/memo/live_insect.html',
+    ],
+  },
+
+  amagaeru: {
+    id: 'amagaeru',
+    name: 'ニホンアマガエル',
+    kana: 'にほんあまがえる',
+    scientific: 'Dryophytes japonicus',
+    where: 'ground',
+    react: 'hop',
+    flier: false,
+    time: 'any',
+    call: 'croak',
+    facts: [
+      'ゆびの さきに まるい きゅうばんが あるよ。はっぱや ガラスにも ぴたっと くっつけるんだ',
+      'まわりに あわせて、からだの いろを みどりや ちゃいろに かえられるよ',
+      'あめが ふりそうに なると、オスが のどを ふくらませて「グエッ グエッ」と なくよ',
+      'からだの ぬるぬるには よわい どくが あるよ。さわったら めを こすらないで、てを あらおうね',
+    ],
+    notInsect: 'こんちゅうでは なくて、カエルの なかま（{両生類|りょうせいるい}）だよ。こどもの ころは みずの なかの オタマジャクシなんだ',
+    caution:
+      '皮膚から弱い毒を出します。さわるだけなら問題ありませんが、さわった手で目や口をこすったり、傷口にふれたりすると強く痛み、目に入ると炎症を起こすことがあります。さわったら必ず石けんで手を洗ってください。カエルは乾燥や人の体温に弱いので、長くにぎらず、観察したら元の場所に戻しましょう。なお2025年、東日本の集団は別種「ヒガシニホンアマガエル（Dryophytes leopardus）」として記載されました（旧学名は Hyla japonica）。',
+    color: '#8cc63f',
+    scale: 2.4,
+    sources: [
+      'https://ja.wikipedia.org/wiki/%E3%83%8B%E3%83%9B%E3%83%B3%E3%82%A2%E3%83%9E%E3%82%AC%E3%82%A8%E3%83%AB',
+      'https://www.honda.co.jp/outdoor/adventure/nihonamagaeru.html',
+      'https://amphibiansoftheworld.amnh.org/Amphibia/Anura/Hylidae/Dryophytes/Dryophytes-leopardus',
+      'https://amphibiansoftheworld.amnh.org/Amphibia/Anura/Hylidae/Dryophytes/Dryophytes-japonicus',
+      'https://www.pref.kagoshima.jp/bc05/hakubutsukan/iimono/documents/98090_20220828185146-1.pdf',
+    ],
+  },
+
+  miyamakuwagata: {
+    id: 'miyamakuwagata',
+    name: 'ミヤマクワガタ',
+    kana: 'みやまくわがた',
+    scientific: 'Lucanus maculifemoratus',
+    where: 'post',
+    react: 'warn',
+    warnSfx: 'whoosh',
+    flier: true,
+    time: 'any',
+    facts: [
+      'オスの あたまの うしろには、みみの ように はりだした でっぱりが あるよ',
+      'オスの からだには きんいろの こまかい けが はえて いるよ。うごきまわる うちに だんだん ぬけて いくんだ',
+      'なまえの「みやま」は ふかい やまの こと。すずしい やまの もりが すきで、あつさは にがてなんだ',
+      'すずしい やまでは ひるも うごくよ。よるも ひるも、クヌギや コナラの じゅえきに あつまるんだ',
+    ],
+    caution:
+      '北海道から九州の山地の広葉樹林にすむクワガタで、高温と乾燥に弱いのが特徴です。大あごではさまれると痛いので、子どもが持つときは大人が手伝ってください。採集は必要な数だけにし、幼虫が育つ朽ち木や腐葉土をこわさないようにしましょう。外国産のミヤマクワガタのなかまを飼ったときは、決して野外に放さないでください。',
+    color: '#5a3a22',
+    scale: 0.95,
+    sources: [
+      'https://ja.wikipedia.org/wiki/%E3%83%9F%E3%83%A4%E3%83%9E%E3%82%AF%E3%83%AF%E3%82%AC%E3%82%BF',
+      'https://www.honda.co.jp/outdoor/knowledge/adventure/picture-book/miyamakuwagata/',
+      'https://www2.city.fuji.shizuoka.jp/kankyomap/image/pdf/kouchuu/miyamakuwagata.pdf',
+    ],
+  },
+
+  minminzemi: {
+    id: 'minminzemi',
+    name: 'ミンミンゼミ',
+    kana: 'みんみんぜみ',
+    scientific: 'Hyalessa maculaticollis',
+    where: 'post',
+    react: 'fly',
+    flier: true,
+    time: 'day',
+    call: 'minmin',
+    facts: [
+      'オスが あさの うちに「ミーン ミンミンミン ミー」と おおきな こえで なくよ',
+      'はねが すきとおって いるよ。からだは くろに みどりの もようだよ',
+      'ひがしの ほうでは まちの こうえんにも いるけど、にしの ほうでは やまに おおいよ',
+      'たまごは 1ねん ちかく たってから かえるよ。{幼虫|ようちゅう}は つちの なかで {木|き}の しるを すって、なんねんも くらすんだ',
+    ],
+    color: '#3f7a5a',
+    scale: 1.7,
+    sources: [
+      'https://kotobank.jp/word/%E3%81%BF%E3%82%93%E3%81%BF%E3%82%93%E3%81%9C%E3%81%BF-3172540',
+      'https://www.honda.co.jp/outdoor/adventure/minminzemi.html',
+      'https://ja.wikipedia.org/wiki/%E3%83%9F%E3%83%B3%E3%83%9F%E3%83%B3%E3%82%BC%E3%83%9F',
+      'https://www.city.meguro.tokyo.jp/midori/kurashi/kankyou/semi.html',
+    ],
+  },
+
+  mitsubachi: {
+    id: 'mitsubachi',
+    name: 'ニホンミツバチ',
+    kana: 'にほんみつばち',
+    scientific: 'Apis cerana japonica',
+    where: 'air',
+    react: 'fly',
+    flier: true,
+    time: 'day',
+    facts: [
+      'おしりに はりが あるよ。すに ちかづいたり、つかまえたり しないで、そっと みてね',
+      'はなの みつと かふんを あつめて、はちみつを つくる にほんの ミツバチだよ',
+      'とおくの はなを みつけると、すの なかで「8」の じを かくように おしりを ふって おどり、なかまに ばしょを おしえるよ',
+      'おおきな スズメバチが すに はいって くると、みんなで かこんで ボールに なり、からだを あつく して やっつけるよ',
+    ],
+    safety: true,
+    caution:
+      '日本在来のミツバチで、木のうろや床下・戸袋などのすき間に巣を作ります。ふだんは花で蜜や花粉を集めていて人をおそうことは少ないですが、巣を刺激すると集団で刺すことがあります。刺されたら皮膚に残った針を取り除き、流水で洗って冷やしてください。じんましん・息苦しさ・めまいなど全身の症状が出たら、すぐに救急車を呼んでください。巣を見つけても自分でこわさず、自治体の窓口に相談しましょう。',
+    color: '#5a4a32',
+    scale: 2.8,
+    sources: [
+      'https://kotobank.jp/word/%E3%81%BF%E3%81%A4%E3%81%B0%E3%81%A1-3172224',
+      'https://ja.wikipedia.org/wiki/%E3%83%8B%E3%83%9B%E3%83%B3%E3%83%9F%E3%83%84%E3%83%90%E3%83%81',
+      'https://en.wikipedia.org/wiki/Japanese_honey_bee',
+      'https://www.u-tokyo.ac.jp/focus/ja/articles/a_00024.html',
+      'https://www.city.nagoya.jp/kenkofukushi/eisei/1015269/1034848/1015298/1034489/1034408/1015369.html',
+      'https://www.city.niigata.lg.jp/kurashi/kankyo/kankyoeisei/top_newx/hachi.files/06_hachi.pdf',
+    ],
+  },
+
+  kirigirisu: {
+    id: 'kirigirisu',
+    name: 'キリギリス',
+    kana: 'きりぎりす',
+    scientific: 'Gampsocleis mikado',
+    where: 'ground',
+    react: 'hop',
+    flier: false,
+    time: 'day',
+    call: 'gichon',
+    facts: [
+      'オスは はねを こすりあわせて「ギーッ チョン」と なくよ。はれた ひの ひるまに よく なくんだ',
+      'くさも たべるけど、ほかの むしを つかまえて たべるのが だいすきだよ',
+      'あごが じょうぶで、つかむと かむ ことが あるよ。そっと みてね',
+      'メスは おしりの ながい くだで、つちの なかに たまごを うむよ。たまごの まま ふゆを こすんだ',
+    ],
+    caution:
+      '大あごが強く、つかむとかみつくことがあり、かまれると痛みます。肉食の傾向が強く共食いするので、飼うときは1匹ずつ別の容器にしてください。日本のキリギリスは現在、青森〜岡山にすむヒガシキリギリス（Gampsocleis mikado）と、近畿〜九州・奄美以北にすむニシキリギリス（G. buergeri）の2種に分けられています。ゲームの姿は、はねが短く黒い点の多いヒガシキリギリスのオスです。',
+    color: '#6a9a3a',
+    scale: 2.0,
+    sources: [
+      'https://kotobank.jp/word/%E3%81%8D%E3%82%8A%E3%81%8E%E3%82%8A%E3%81%99-3149217',
+      'https://ja.wikipedia.org/wiki/%E3%82%AD%E3%83%AA%E3%82%AE%E3%83%AA%E3%82%B9',
+      'https://www.pref.kyoto.jp/biodic/news/documents/nakumushi_a5.pdf',
+      'https://global.honda/jp/philanthropy/hondawoods/forest/activity/032/',
+    ],
+  },
+
 };
 
 export const VISITOR_ORDER: VisitorId[] = [
@@ -798,9 +1002,14 @@ export const VISITOR_ORDER: VisitorId[] = [
   'tonosama',
   'shouryou',
   'aburazemi',
+  'minminzemi',
+  'kirigirisu',
   'kanabun',
+  'tamamushi',
+  'miyamakuwagata',
   'herakuresu',
   'ooenmahanmyou',
+  'mitsubachi',
   'oosuzumebachi',
   'kurooari',
   'hiari',
@@ -820,6 +1029,8 @@ export const VISITOR_ORDER: VisitorId[] = [
   'tarantula',
   'ruburon',
   'oomukade',
+  'konohamushi',
+  'amagaeru',
   'katatsumuri',
 ];
 

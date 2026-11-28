@@ -653,6 +653,23 @@ export function paint(key: string, size: number, draw: (g: CanvasRenderingContex
   return make(`paint:${key}`, size, draw);
 }
 
+/* ───────────── 体の 輪の もよう（ロフトの v 方向に 色を ぬる） ───────────── */
+
+/**
+ * bodyGeo の 軸（z0 → z1）に そって 輪の 色を ぬる。ロフトは 両はしほど 細かく 輪を 置く（v と z が 比例しない）ので、
+ * 行ごとに z を 計算して pick(z) の 色で ぬる。CanvasTexture は flipY なので、canvas の 上の 行が v = 1。
+ */
+export function ringPaint(key: string, z0: number, z1: number, pick: (z: number) => string) {
+  return paint(`ring:${key}`, 256, (g, s) => {
+    for (let r = 0; r < s; r++) {
+      const v = 1 - (r + 0.5) / s;
+      const z = z0 + (z1 - z0) * (0.5 - 0.5 * Math.cos(Math.PI * v));
+      g.fillStyle = pick(z);
+      g.fillRect(0, r, s, 1);
+    }
+  });
+}
+
 /** 3 次ベジェ上の 点 */
 function bez(p: number[][], t: number): [number, number] {
   const k = 1 - t;

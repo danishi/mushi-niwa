@@ -1,0 +1,647 @@
+import { useFrame } from '@react-three/fiber';
+import { useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { GEO, mat, type MatOpts } from '../three/materials';
+import { grainBump, paint, punctureNormal, ringPaint, striaeNormal, veinWing } from '../three/textures';
+import type { CreatureAnim } from './anim';
+import { M, useBodyMotion } from './common';
+import { abdomenZ, bodyGeo, loft, mergedGeo, saddleGeo, shapeGeo, shapedTube, shellGeo } from './geom';
+import { Antenna, CompoundEye, JumpLeg, Leg, Part, type JumpLegSpec, type LegSpec } from './parts';
+
+/**
+ * にわの おきゃくさん（docs/visitors-research-9.md）：ヤマトタマムシ・コノハムシ・ニホンアマガエル・
+ * ニホンミツバチ・キリギリス。ミヤマクワガタは kuwagata.tsx、ミンミンゼミは visitors.tsx の セミの 部品。
+ * anim.flap: 飛ぶ、anim.walk: 歩く、anim.spray: タップされた 反応、anim.sing: 鳴く
+ */
+type AnimRef = { current: CreatureAnim };
+
+const gauss = (x: number, w: number) => Math.exp(-((x / w) ** 2));
+/** d が inner より 近ければ 1、outer より 遠ければ 0（その あいだは なめらかに） */
+const near = (d: number, inner: number, outer: number) => 1 - THREE.MathUtils.smoothstep(d, inner, outer);
+
+/** たたんだ 後ろばねは 前ばねの 下に しまい、飛ぶ ときだけ ひらいて はばたく */
+function useFlightWings(anim: AnimRef, elytra: React.RefObject<THREE.Group | null>, wings: React.RefObject<THREE.Group | null>, beat = 38) {
+  useFrame(() => {
+    const a = anim.current;
+    elytra.current?.children.forEach((c, i) => {
+      const s = i === 0 ? 1 : -1;
+      c.rotation.z = s * a.flap * 0.75;
+      c.rotation.x = -a.flap * 0.2;
+    });
+    wings.current?.children.forEach((c, i) => {
+      const s = i === 0 ? 1 : -1;
+      const f = Math.max(0.001, a.flap);
+      c.scale.set(s * f, f, f);
+      c.rotation.z = s * a.flap * (0.15 + Math.sin(a.t * beat) * 0.6);
+    });
+  });
+}
+
+const beetleWing = (s: THREE.Shape) => {
+  s.moveTo(0, 0.04);
+  s.bezierCurveTo(0.3, 0.16, 0.75, 0.16, 1, 0.06);
+  s.bezierCurveTo(0.9, -0.08, 0.4, -0.12, 0, -0.03);
+};
+
+/* ───────────── ヤマトタマムシ ───────────── */
+
+const TAMA_LEG: LegSpec = { femur: 0.05, tibia: 0.05, tarsus: 0.04, thick: 0.009, tarsi: 4 };
+
+/** 前ばね 1 枚（右）：細長く、おしりへ むかって とがる（弾丸の ような 形） */
+const tamaElytronGeo = () =>
+  loft(
+    'tamaElytron',
+    [
+      { z: -0.34, w: 0, top: 0.068, mid: 0.055 },
+      { z: -0.33, w: 0.012, top: 0.074, mid: 0.055, nt: 2 },
+      { z: -0.27, w: 0.038, top: 0.092, mid: 0.055, nt: 2.2 },
+      { z: -0.15, w: 0.066, top: 0.11, mid: 0.055, nt: 2.4 },
+      { z: -0.03, w: 0.077, top: 0.117, mid: 0.055, nt: 2.5 },
+      { z: 0.03, w: 0.076, top: 0.114, mid: 0.055, nt: 2.4 },
+      { z: 0.055, w: 0.07, top: 0.108, mid: 0.055, nt: 2.2 },
+    ],
+    {
+      arc: 'half',
+      rings: 36,
+      radial: 20,
+      displace: (p, u) => {
+        // たての すじ（条溝）を うすく、ふちは 少し はりだす
+        p.y -= 0.0018 * Math.abs(Math.sin(u * Math.PI * 7));
+        const k = Math.max(0, 1 - u / 0.08);
+        p.x *= 1 + 0.03 * k * k;
+      },
+    },
+  );
+
+/** 前胸：前が すぼまる 台形 */
+const tamaPronotumGeo = () =>
+  shellGeo('tamaPronotum', [[0.05, 0.07, 0.106], [0.08, 0.068, 0.112], [0.11, 0.062, 0.108], [0.135, 0.05, 0.096]], { base: 0.055, nt: 2.6, rings: 16, radial: 24 });
+
+const tamaUnderGeo = () =>
+  bodyGeo('tamaUnder', [[-0.31, 0.008, 0.062, 0.05], [-0.25, 0.04, 0.07, 0.036], [-0.1, 0.066, 0.072, 0.028], [0.04, 0.066, 0.072, 0.03], [0.13, 0.05, 0.072, 0.04], [0.15, 0.02, 0.066, 0.05]], { nb: 2.4 });
+
+/** 金属の ような みどりに、赤むらさきの たての 帯（ふちは 金色） */
+function tamaStripes(key: string, center: number[], width: number) {
+  return paint(`tama:${key}`, 256, (g, s) => {
+    for (let x = 0; x < s; x++) {
+      const u = (x + 0.5) / s;
+      const d = Math.min(...center.map((c) => Math.abs(u - c)));
+      const k = near(d, width * 0.45, width);
+      const gold = near(d, width, width * 2.1) * (1 - k);
+      const green = new THREE.Color('#1f9a46');
+      green.lerp(new THREE.Color('#c6b63a'), gold * 0.85);
+      green.lerp(new THREE.Color('#a8284e'), k);
+      g.fillStyle = `#${green.getHexString()}`;
+      g.fillRect(x, 0, 1, s);
+    }
+    // おしりの 先は みどりが 濃い
+    const grd = g.createLinearGradient(0, s * 0.82, 0, s);
+    grd.addColorStop(0, 'rgba(20,110,60,0)');
+    grd.addColorStop(1, 'rgba(20,110,60,0.6)');
+    g.fillStyle = grd;
+    g.fillRect(0, s * 0.82, s, s * 0.18);
+  });
+}
+
+/**
+ * 金属の ような にじ色に ひかる 細長い 甲虫。前ばねと 前胸に 赤むらさきの 帯が 2 本。
+ * flap: 前ばねを ひらいて、こげちゃの 後ろばねで はばたく。
+ */
+export function Tamamushi({ anim }: { anim: AnimRef }) {
+  const body = useBodyMotion(anim, 0.5);
+  const elytra = useRef<THREE.Group>(null);
+  const wings = useRef<THREE.Group>(null);
+  const metal = useMemo<MatOpts>(() => ({ roughness: 0.22, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.06, iridescence: 0.85, normalMap: punctureNormal(5, 1), normalScale: 0.25 }), []);
+  const elytraSurf = useMemo<MatOpts>(() => ({ ...metal, map: tamaStripes('elytra', [0.48], 0.065) }), [metal]);
+  const pronotumSurf = useMemo<MatOpts>(() => ({ ...metal, map: tamaStripes('pronotum', [0.32, 0.68], 0.045) }), [metal]);
+  const wingMat = useMemo(() => mat('#ffffff', { map: veinWing('#7a5a3a', '#2a1a0e', 0.7), opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, roughness: 0.3 }), []);
+  useFlightWings(anim, elytra, wings, 42);
+  return (
+    <group ref={body}>
+      <M geo={tamaUnderGeo()} color="#4a8a3a" surface={metal} />
+      <group ref={wings} position={[0, 0.11, 0.0]}>
+        {[1, -1].map((s) => (
+          <group key={s} scale={[s, 1, 1]}>
+            <group rotation={[-Math.PI / 2, 0, -0.4]} scale={[0.36, 0.42, 1]}>
+              <mesh geometry={shapeGeo('tamaWing', beetleWing)} material={wingMat} />
+            </group>
+          </group>
+        ))}
+      </group>
+      <group ref={elytra} position={[0, 0.11, 0.05]}>
+        {[1, -1].map((s) => (
+          <group key={s} scale={[s, 1, 1]}>
+            <Part geometry={tamaElytronGeo()} color="#ffffff" surface={elytraSurf} position={[0, -0.11, -0.05]} castShadow />
+          </group>
+        ))}
+      </group>
+      <Part geometry={tamaPronotumGeo()} color="#ffffff" surface={pronotumSurf} castShadow />
+      {/* 頭（小さく、大きな 目が 横に つく） */}
+      <Part geometry={GEO.sphere()} color="#2f9a4a" surface={metal} position={[0, 0.078, 0.148]} scale={[0.042, 0.03, 0.026]} />
+      <CompoundEye position={[0.036, 0.084, 0.152]} size={[0.011, 0.02, 0.016]} color="#4a3a22" />
+      <CompoundEye position={[-0.036, 0.084, 0.152]} size={[0.011, 0.02, 0.016]} color="#4a3a22" />
+      <Antenna position={[0.018, 0.075, 0.17]} side={1} length={0.06} thick={0.003} kind="filiform" color="#1f5a32" anim={anim} rotation={[0.3, 0.5, 0]} />
+      <Antenna position={[-0.018, 0.075, 0.17]} side={-1} length={0.06} thick={0.003} kind="filiform" color="#1f5a32" anim={anim} rotation={[0.3, 0.5, 0]} />
+      {[0, 1, 2].map((p) =>
+        [1, -1].map((s) => (
+          <Leg key={`${p}${s}`} position={[s * 0.045, 0.05, 0.1 - p * 0.075]} side={s as 1 | -1} pair={p} spec={TAMA_LEG} color="#2a6a3a" anim={anim} spread={0.25} />
+        )),
+      )}
+    </group>
+  );
+}
+
+/* ───────────── コノハムシ（メス） ───────────── */
+
+/** はら：はばが 広く、とても 平たい 葉っぱの 形。まん中に 主脈の すじ、ふちは すこし 波うつ */
+const konohaAbdGeo = () =>
+  bodyGeo(
+    'konohaAbd',
+    [
+      [-0.4, 0.0, 0.032, 0.028],
+      [-0.385, 0.045, 0.036, 0.024],
+      [-0.33, 0.115, 0.042, 0.02],
+      [-0.23, 0.155, 0.046, 0.02],
+      [-0.13, 0.15, 0.048, 0.022],
+      [-0.06, 0.125, 0.048, 0.025],
+      [-0.01, 0.09, 0.05, 0.028],
+      [0.03, 0.04, 0.052, 0.032],
+    ],
+    {
+      nt: 1.6,
+      nb: 1.6,
+      rings: 44,
+      radial: 40,
+      extra: (p) => {
+        p.x *= 1 + 0.025 * Math.sin(p.z * 70);
+        if (p.y > 0.035) p.y += 0.004 * gauss(p.x, 0.012);
+      },
+    },
+  );
+
+/** 葉っぱの もよう：みどり、うすい 主脈と、ななめ 後ろへ のびる 葉脈、ふちに 茶色の しみ */
+function konohaLeaf() {
+  return paint('konohaLeaf', 256, (g, s) => {
+    const grd = g.createLinearGradient(0, 0, s, 0);
+    grd.addColorStop(0, '#6e9a36');
+    grd.addColorStop(0.25, '#86b046');
+    grd.addColorStop(0.5, '#93bb52');
+    grd.addColorStop(0.75, '#86b046');
+    grd.addColorStop(1, '#6e9a36');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s);
+    g.strokeStyle = 'rgba(214, 228, 150, 0.85)';
+    g.lineCap = 'round';
+    // 主脈（上の まん中 u = 0.5、下の まん中 u = 0 / 1）
+    for (const x of [0.5, 0.005, 0.995]) {
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(x * s, 0);
+      g.lineTo(x * s, s);
+      g.stroke();
+    }
+    // 葉脈：主脈から ふちへ、おしり（v = 0、canvas の 下）がわへ ななめに
+    g.lineWidth = 1.6;
+    for (let i = 0; i < 9; i++) {
+      const y = s * (0.08 + i * 0.1);
+      for (const [x0, x1] of [
+        [0.5, 0.27],
+        [0.5, 0.73],
+        [0.0, 0.23],
+        [1.0, 0.77],
+      ] as const) {
+        g.beginPath();
+        g.moveTo(x0 * s, y);
+        g.quadraticCurveTo(((x0 + x1) / 2) * s, y + s * 0.03, x1 * s, y + s * 0.09);
+        g.stroke();
+      }
+    }
+    // ふちの 黄色っぽさと、かじられた あとの ような 茶色の しみ
+    g.fillStyle = 'rgba(176, 150, 70, 0.35)';
+    g.fillRect(s * 0.23, 0, s * 0.04, s);
+    g.fillRect(s * 0.73, 0, s * 0.04, s);
+    g.fillStyle = 'rgba(120, 84, 40, 0.55)';
+    for (const [x, y, r] of [
+      [0.33, 0.62, 0.025],
+      [0.66, 0.3, 0.018],
+      [0.7, 0.72, 0.014],
+    ] as const) {
+      g.beginPath();
+      g.ellipse(x * s, y * s, r * s, r * s * 1.4, 0.3, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}
+
+type KLeg = { hip: [number, number, number]; knee: [number, number, number]; foot: [number, number, number]; lobe: [number, number]; shinLobe: [number, number] };
+
+/** 右の あし 3 本（つけねが 原点）。もも と すね に 葉っぱの ような ひらたい ひれ */
+const KONOHA_LEGS: KLeg[] = [
+  { hip: [0.024, 0.04, 0.145], knee: [0.035, 0.008, 0.07], foot: [0.05, -0.04, 0.13], lobe: [0.05, 0.036], shinLobe: [0.038, 0.022] },
+  { hip: [0.06, 0.04, 0.05], knee: [0.08, 0.012, 0.03], foot: [0.115, -0.04, 0.0], lobe: [0.046, 0.03], shinLobe: [0.034, 0.02] },
+  { hip: [0.05, 0.04, -0.02], knee: [0.075, 0.012, -0.06], foot: [0.11, -0.04, -0.11], lobe: [0.048, 0.034], shinLobe: [0.036, 0.022] },
+];
+
+/** 平たい だ円の ひれ（a から b への 線の まん中、線に そって ながい） */
+function lobeGeo(a: THREE.Vector3, b: THREE.Vector3, len: number, wid: number, out: number) {
+  const g = new THREE.SphereGeometry(1, 14, 6);
+  g.scale(wid, 0.004, len);
+  const d = b.clone().sub(a);
+  g.rotateY(Math.atan2(d.x, d.z));
+  const mid = a.clone().add(b).multiplyScalar(0.5);
+  // ひれは あしの 外がわへ 少し ずらす
+  g.translate(mid.x + out, mid.y, mid.z);
+  return g;
+}
+
+const konohaLegGeo = (i: number) =>
+  mergedGeo(`konohaLeg:${i}`, () => {
+    const L = KONOHA_LEGS[i]!;
+    const o = new THREE.Vector3();
+    const k = new THREE.Vector3(...L.knee);
+    const f = new THREE.Vector3(...L.foot);
+    const tube = (a: THREE.Vector3, b: THREE.Vector3, r: number) => shapedTube([a.toArray() as [number, number, number], a.clone().lerp(b, 0.5).toArray() as [number, number, number], b.toArray() as [number, number, number]], (t) => [r * (1 - t * 0.3), r * (1 - t * 0.3)], 6, 6);
+    const tarsus = f.clone().add(new THREE.Vector3(0.006, 0, i === 0 ? 0.02 : i === 1 ? 0.012 : -0.012));
+    return [
+      tube(o, k, 0.006),
+      tube(k, f, 0.0045),
+      tube(f, tarsus, 0.003),
+      lobeGeo(o, k, L.lobe[0], L.lobe[1], 0.006),
+      lobeGeo(k, f, L.shinLobe[0], L.shinLobe[1], 0.003),
+    ];
+  });
+
+/**
+ * 葉っぱに そっくりな ナナフシの なかま。はらは 平たい 葉の 形、あしにも 葉の ような ひれ。
+ * sway: 風に ゆれる 葉の まね。spray（さわられた）: あしを よせて じっと する。
+ */
+export function Konohamushi({ anim }: { anim: AnimRef }) {
+  const body = useBodyMotion(anim, 0.3);
+  const legs = useRef<THREE.Group>(null);
+  const leaf = useMemo<MatOpts>(() => ({ roughness: 0.62, clearcoat: 0.15, side: THREE.DoubleSide, map: konohaLeaf() }), []);
+  const plant = useMemo<MatOpts>(() => ({ roughness: 0.6, clearcoat: 0.1, side: THREE.DoubleSide }), []);
+  useFrame(() => {
+    const a = anim.current;
+    legs.current?.children.forEach((c, i) => {
+      const pair = i % 3;
+      const side = i < 3 ? 1 : -1;
+      const step = Math.sin(a.gait + pair * 2.1 + (side > 0 ? 0 : Math.PI)) * 0.18 * a.walk;
+      // さわられると あしを からだへ よせる
+      c.rotation.y = step - side * a.spray * (pair === 0 ? 0.3 : 0.5) * (pair === 2 ? -1 : 1);
+    });
+  });
+  return (
+    <group ref={body}>
+      <Part geometry={konohaAbdGeo()} color="#ffffff" surface={leaf} castShadow />
+      {/* 胸：前胸は 小さく、中胸は 前ばねの つけねで はばが ひろがる */}
+      <Part geometry={bodyGeo('konohaThorax', [[-0.04, 0.06, 0.05, 0.026], [0.02, 0.08, 0.054, 0.026], [0.07, 0.06, 0.054, 0.027], [0.11, 0.038, 0.052, 0.028], [0.14, 0.032, 0.05, 0.03], [0.17, 0.034, 0.05, 0.03]], { nt: 1.4 })} color="#8ab44a" surface={plant} castShadow />
+      {/* 頭（小さく まるい）と みじかい 触角 */}
+      <Part geometry={GEO.sphere()} color="#8cb64c" surface={plant} position={[0, 0.045, 0.2]} scale={[0.036, 0.024, 0.036]} />
+      <CompoundEye position={[0.031, 0.054, 0.212]} size={0.01} color="#8a7a3a" />
+      <CompoundEye position={[-0.031, 0.054, 0.212]} size={0.01} color="#8a7a3a" />
+      <Antenna position={[0.01, 0.05, 0.232]} side={1} length={0.04} thick={0.003} kind="filiform" color="#7a9a40" anim={anim} rotation={[0.2, 0.3, 0]} />
+      <Antenna position={[-0.01, 0.05, 0.232]} side={-1} length={0.04} thick={0.003} kind="filiform" color="#7a9a40" anim={anim} rotation={[0.2, 0.3, 0]} />
+      <group ref={legs}>
+        {[1, -1].map((s) =>
+          KONOHA_LEGS.map((L, i) => (
+            <group key={`${s}${i}`} position={[s * L.hip[0], L.hip[1], L.hip[2]]} scale={[s, 1, 1]}>
+              <mesh geometry={konohaLegGeo(i)} material={mat('#86b046', plant)} castShadow />
+            </group>
+          )),
+        )}
+      </group>
+    </group>
+  );
+}
+
+/* ───────────── ニホンアマガエル ───────────── */
+
+/** からだ（頭と 胴が ひとつづき）：はばの ひろい 平たい 頭と、まるい せなか */
+const frogBodyGeo = () =>
+  loft(
+    'frogBody',
+    [
+      { z: -0.125, w: 0, top: 0.07, bottom: 0.04 },
+      { z: -0.115, w: 0.04, top: 0.09, bottom: 0.022 },
+      { z: -0.07, w: 0.068, top: 0.118, bottom: 0.012, nt: 2.2, nb: 2.4 },
+      { z: -0.01, w: 0.074, top: 0.128, bottom: 0.014, nt: 2.2, nb: 2.4 },
+      { z: 0.045, w: 0.072, top: 0.124, bottom: 0.02, nt: 2.3, nb: 2.4 },
+      { z: 0.09, w: 0.064, top: 0.11, bottom: 0.03, nt: 2.4 },
+      { z: 0.12, w: 0.046, top: 0.094, bottom: 0.038 },
+      { z: 0.138, w: 0.024, top: 0.08, bottom: 0.046 },
+      { z: 0.145, w: 0, top: 0.066, bottom: 0.058 },
+    ],
+    { rings: 40, radial: 36 },
+  );
+
+/** 背は 明るい みどり、おなかは 白。はなの 先から 目を とおって 鼓膜の うしろまで こげちゃの すじ */
+function frogSkin() {
+  return paint('frogSkin', 256, (g, s) => {
+    for (let x = 0; x < s; x++) {
+      const u = (x + 0.5) / s;
+      // u = 0 / 1 が おなかの まん中、0.5 が せなかの まん中
+      const belly = near(Math.min(u, 1 - u), 0.15, 0.21);
+      const c = new THREE.Color('#5fb83a').lerp(new THREE.Color('#78c848'), near(Math.abs(u - 0.5), 0, 0.2)).lerp(new THREE.Color('#efeed8'), belly);
+      g.fillStyle = `#${c.getHexString()}`;
+      g.fillRect(x, 0, 1, s);
+    }
+    // 目の すじ：はなの あなから 目を とおって 鼓膜の うしろまで（canvas の 上が はなの 先。目は u ≈ 0.39 / v ≈ 0.66）
+    for (const side of [1, -1]) {
+      const U = (u: number) => (side > 0 ? u : 1 - u) * s;
+      const V = (v: number) => (1 - v) * s;
+      g.fillStyle = '#4e3a26';
+      g.beginPath();
+      g.moveTo(U(0.455), V(0.93));
+      g.quadraticCurveTo(U(0.43), V(0.74), U(0.37), V(0.47));
+      g.lineTo(U(0.34), V(0.5));
+      g.quadraticCurveTo(U(0.395), V(0.74), U(0.43), V(0.93));
+      g.fill();
+      // すじの 下の 白い 線（うわくちびる）
+      g.strokeStyle = 'rgba(240, 240, 220, 0.85)';
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(U(0.42), V(0.92));
+      g.quadraticCurveTo(U(0.38), V(0.74), U(0.325), V(0.52));
+      g.stroke();
+    }
+  });
+}
+
+type V3 = [number, number, number];
+const tube = (pts: V3[], r0: number, r1: number) => shapedTube(pts, (t) => [THREE.MathUtils.lerp(r0, r1, t), THREE.MathUtils.lerp(r0, r1, t) * 0.85], 10, 8);
+const pad = (at: V3, r: number) => {
+  const g = new THREE.SphereGeometry(r, 8, 6);
+  g.scale(1, 0.6, 1);
+  g.translate(...at);
+  return g;
+};
+/** ゆびの 先に まるい 吸盤 */
+function toes(at: V3, dirs: number[], len: number, r: number) {
+  const out: THREE.BufferGeometry[] = [];
+  for (const d of dirs) {
+    const tip: V3 = [at[0] + Math.sin(d) * len, at[1] - 0.004, at[2] + Math.cos(d) * len];
+    out.push(tube([at, [(at[0] + tip[0]) / 2, at[1] - 0.002, (at[2] + tip[2]) / 2], tip], r, r * 0.8), pad(tip, r * 1.7));
+  }
+  return out;
+}
+
+/** 前あし（右。つけねが 原点）：うで → ひじ → 手首、ゆび 4 本 */
+const frogArmGeo = () => mergedGeo('frogArm', () => [tube([[0, 0, 0], [0.014, -0.016, 0.004], [0.022, -0.03, 0.012]], 0.011, 0.008), tube([[0.022, -0.03, 0.012], [0.02, -0.038, 0.03], [0.016, -0.044, 0.048]], 0.008, 0.006), ...toes([0.016, -0.044, 0.048], [-0.5, 0.0, 0.45, 0.95], 0.022, 0.0032)]);
+/** 後ろあし（右）：もも（つけね → ひざ）、すね（ひざ → かかと）、足（かかと → ゆび 5 本）。たたむと からだの 横に Z の 字 */
+const FROG_KNEE: V3 = [0.055, -0.006, 0.075];
+const FROG_ANKLE: V3 = [-0.018, -0.014, -0.1];
+const frogThighGeo = () => mergedGeo('frogThigh', () => [tube([[0, 0, 0], [FROG_KNEE[0] * 0.5, -0.002, FROG_KNEE[2] * 0.5], FROG_KNEE], 0.02, 0.011)]);
+const frogShinGeo = () => mergedGeo('frogShin', () => [tube([[0, 0, 0], [FROG_ANKLE[0] * 0.5, FROG_ANKLE[1] * 0.5, FROG_ANKLE[2] * 0.5], FROG_ANKLE], 0.011, 0.007)]);
+const frogFootGeo = () => mergedGeo('frogFoot', () => [tube([[0, 0, 0], [0.016, -0.008, 0.035], [0.03, -0.014, 0.07]], 0.007, 0.005), ...toes([0.03, -0.014, 0.07], [-0.3, 0.1, 0.5, 0.9, 1.3], 0.035, 0.0032)]);
+
+/**
+ * 小さな みどりの カエル。大きな 目は 金色に 横長の ひとみ、ゆびの 先に 吸盤。
+ * spray: 後ろあしを のばして とぶ。sing: のどの 下の ふくろを ふくらませて 鳴く（オス）。
+ */
+export function Amagaeru({ anim }: { anim: AnimRef }) {
+  const body = useBodyMotion(anim, 0.2);
+  const legs = useRef<Array<{ thigh: THREE.Group | null; shin: THREE.Group | null; foot: THREE.Group | null }>>([
+    { thigh: null, shin: null, foot: null },
+    { thigh: null, shin: null, foot: null },
+  ]);
+  const sac = useRef<THREE.Mesh>(null);
+  const throat = useRef<THREE.Mesh>(null);
+  const ext = useRef(0);
+  const skin = useMemo<MatOpts>(() => ({ roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.25, map: frogSkin(), bumpMap: grainBump(57, 96), bumpScale: 0.25 }), []);
+  const limb = useMemo<MatOpts>(() => ({ roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.3 }), []);
+  useFrame((_, dt) => {
+    const a = anim.current;
+    // とぶ ときは 後ろあしを うしろへ のばす。歩く（はねて 来る）ときは 小さく ける
+    const target = Math.max(a.spray, a.walk * 0.45 * Math.max(0, Math.sin(a.gait * 0.6)), a.startle * 0.25);
+    ext.current = THREE.MathUtils.damp(ext.current, target, 14, Math.min(dt, 0.1));
+    const k = ext.current;
+    for (const l of legs.current) {
+      if (l.thigh) l.thigh.rotation.y = 2.0 * k;
+      if (l.shin) l.shin.rotation.y = -2.7 * k;
+      if (l.foot) l.foot.rotation.y = -2.6 * k;
+    }
+    if (sac.current) {
+      const inflate = a.sing * (0.75 + 0.25 * Math.abs(Math.sin(a.t * 14)));
+      sac.current.scale.setScalar(Math.max(0.001, inflate));
+    }
+    // のどを ぴくぴく 動かして 息を する
+    if (throat.current) throat.current.scale.y = 0.012 * (1 + Math.sin(a.t * 9) * 0.18);
+  });
+  return (
+    <group ref={body}>
+      <Part geometry={frogBodyGeo()} color="#ffffff" surface={skin} castShadow />
+      <mesh ref={throat} geometry={GEO.sphere()} material={mat('#eceacf', limb)} position={[0, 0.034, 0.085]} scale={[0.042, 0.012, 0.036]} />
+      {/* 鳴く ときに ふくらむ ふくろ（のどの 下） */}
+      <mesh ref={sac} geometry={GEO.sphere()} material={mat('#e6dca6', { roughness: 0.3, clearcoat: 0.6, translucent: true })} position={[0, 0.035, 0.1]} scale={0.001} />
+      {/* 目：もりあがった まぶたの 上に 金色の 目玉と 横長の ひとみ */}
+      {[1, -1].map((s) => (
+        <group key={s} position={[s * 0.048, 0.112, 0.074]}>
+          <M color="#5fb83a" surface={limb} position={[0, -0.006, 0]} scale={[0.026, 0.02, 0.028]} />
+          <mesh geometry={GEO.sphere()} material={mat('#a8822e', { roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 })} position={[s * 0.006, 0.006, 0.002]} scale={0.021} />
+          <mesh geometry={GEO.sphere()} material={mat('#0c0a08', { roughness: 0.1, clearcoat: 1 })} position={[s * 0.024, 0.008, 0.004]} scale={[0.004, 0.0065, 0.012]} rotation={[0, s * 0.35, 0]} />
+        </group>
+      ))}
+      {/* はなの あな */}
+      {[1, -1].map((s) => (
+        <M key={s} color="#2a2a1a" position={[s * 0.012, 0.086, 0.135]} scale={0.003} />
+      ))}
+      {[1, -1].map((s, i) => (
+        <group key={s} scale={[s, 1, 1]}>
+          <group position={[0.05, 0.05, 0.07]}>
+            <Part geometry={frogArmGeo()} color="#62b63c" surface={limb} />
+          </group>
+          <group position={[0.055, 0.042, -0.085]}>
+            <group ref={(g) => void (legs.current[i]!.thigh = g)}>
+              <Part geometry={frogThighGeo()} color="#5fb03a" surface={limb} castShadow />
+              <group position={FROG_KNEE} ref={(g) => void (legs.current[i]!.shin = g)}>
+                <Part geometry={frogShinGeo()} color="#62b63c" surface={limb} />
+                <group position={FROG_ANKLE} ref={(g) => void (legs.current[i]!.foot = g)}>
+                  <Part geometry={frogFootGeo()} color="#6abd44" surface={limb} />
+                </group>
+              </group>
+            </group>
+          </group>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/* ───────────── ニホンミツバチ（はたらきバチ） ───────────── */
+
+const BEE_LEG: LegSpec = { femur: 0.045, tibia: 0.05, tarsus: 0.045, thick: 0.007, tarsi: 4 };
+const BEE_GASTER: [number, number] = [-0.2, -0.015];
+const BEE_SEGS: [number, number, number, number] = [-0.19, -0.03, 5, 0.05];
+
+const beeWing = (s: THREE.Shape) => {
+  s.moveTo(0, 0.012);
+  s.bezierCurveTo(0.3, 0.09, 0.78, 0.1, 1, 0.03);
+  s.bezierCurveTo(0.92, -0.05, 0.45, -0.07, 0, -0.012);
+};
+
+function BeeWing({ anim, side, fore }: { anim: AnimRef; side: 1 | -1; fore: boolean }) {
+  const ref = useRef<THREE.Group>(null);
+  const geo = shapeGeo('beeWing', beeWing);
+  const material = useMemo(() => mat('#ffffff', { map: veinWing('#e8eef0', '#5a4a3a', 0.25), opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, roughness: 0.15 }), []);
+  useFrame(() => {
+    const a = anim.current;
+    const g = ref.current;
+    if (!g) return;
+    const open = a.flap;
+    g.rotation.y = THREE.MathUtils.lerp(Math.PI / 2 - (fore ? 0.18 : 0.26), 0.12, open);
+    g.rotation.z = open * Math.sin(a.t * 90 + (fore ? 0 : 0.6)) * 0.8;
+  });
+  return (
+    <group position={[side * 0.016, fore ? 0.088 : 0.084, fore ? 0.05 : 0.032]} scale={[side, 1, 1]}>
+      <group ref={ref}>
+        <group rotation={[-Math.PI / 2, 0, 0]} scale={fore ? [0.19, 0.26, 1] : [0.13, 0.18, 1]}>
+          <mesh geometry={geo} material={material} />
+        </group>
+      </group>
+    </group>
+  );
+}
+
+/** 黒っぽい からだに うすい 黄土色の 毛の 帯。後ろあしに 花粉の だんご */
+export function Mitsubachi({ anim }: { anim: AnimRef }) {
+  const body = useBodyMotion(anim, 0.6);
+  const gaster = useRef<THREE.Group>(null);
+  const fur = useMemo<MatOpts>(() => ({ roughness: 0.85, sheen: 0.45, sheenColor: '#a89870' }), []);
+  const band = useMemo<MatOpts>(
+    () => ({
+      roughness: 0.6,
+      sheen: 0.35,
+      sheenColor: '#b8a478',
+      map: ringPaint('mitsubachi', BEE_GASTER[0], BEE_GASTER[1], (z) => {
+        const [a, b, n] = BEE_SEGS;
+        const t = ((z - a) / (b - a)) * n;
+        if (t < 0 || t > n) return '#201a14';
+        const f = t - Math.floor(t);
+        // 節の 前の はしに 毛の 帯（はらの つけねがわは 黄土色が 広い）
+        return f > 0.74 ? '#8a7448' : '#1d1812';
+      }),
+    }),
+    [],
+  );
+  useFrame(() => {
+    const a = anim.current;
+    // はらを ゆっくり のびちぢみ（いきを している）
+    if (gaster.current) gaster.current.scale.z = 1 + Math.sin(a.t * 4) * 0.035;
+  });
+  return (
+    <group ref={body} position={[0, 0.015, 0]}>
+      {/* 頭：前から 見ると 三角、大きな 目が 横に */}
+      <Part geometry={GEO.sphere()} color="#1e1913" surface={fur} position={[0, 0.055, 0.105]} scale={[0.032, 0.03, 0.02]} castShadow />
+      {[1, -1].map((s) => (
+        <group key={s}>
+          <CompoundEye position={[s * 0.025, 0.06, 0.106]} size={[0.01, 0.024, 0.015]} color="#2a2018" />
+          <Antenna position={[s * 0.008, 0.066, 0.122]} side={s as 1 | -1} length={0.075} thick={0.004} kind="filiform" color="#1a1410" anim={anim} rotation={[0.5, 0.3, 0]} />
+        </group>
+      ))}
+      {/* むね：ふさふさの 毛 */}
+      <Part geometry={bodyGeo('beeThorax', [[0.0, 0.012, 0.016, -0.012], [0.018, 0.033, 0.04, -0.03], [0.05, 0.036, 0.044, -0.034], [0.078, 0.03, 0.038, -0.028], [0.09, 0.016, 0.022, -0.014]], { nt: 2.2 })} color="#3a3024" surface={fur} position={[0, 0.05, 0]} castShadow />
+      <M color="#2a2018" surface={fur} position={[0, 0.048, -0.006]} scale={[0.009, 0.009, 0.01]} />
+      <group ref={gaster} position={[0, 0.046, 0]}>
+        <Part
+          geometry={bodyGeo('beeGaster', [[BEE_GASTER[0], 0, 0.004, -0.004], [-0.19, 0.016, 0.016, -0.016], [-0.15, 0.036, 0.034, -0.032], [-0.08, 0.042, 0.04, -0.038], [-0.035, 0.034, 0.034, -0.03], [BEE_GASTER[1], 0.014, 0.014, -0.012]], { segs: BEE_SEGS, rings: 50 })}
+          color="#ffffff"
+          surface={band}
+          castShadow
+        />
+      </group>
+      {[1, -1].map((s) => (
+        <group key={s}>
+          <BeeWing anim={anim} side={s as 1 | -1} fore={false} />
+          <BeeWing anim={anim} side={s as 1 | -1} fore />
+        </group>
+      ))}
+      {[0, 1, 2].map((p) =>
+        [1, -1].map((s) => (
+          <Leg key={`${p}${s}`} position={[s * 0.022, 0.03, 0.07 - p * 0.025]} side={s as 1 | -1} pair={p} spec={BEE_LEG} color="#2a2018" anim={anim} spread={0.35} />
+        )),
+      )}
+      {/* 後ろあしの 花粉の だんご（花粉かご） */}
+      {[1, -1].map((s) => (
+        <M key={s} color="#e0a030" surface={{ roughness: 0.9 }} position={[s * 0.052, 0.034, -0.02]} scale={[0.01, 0.012, 0.015]} />
+      ))}
+    </group>
+  );
+}
+
+/* ───────────── キリギリス（オス） ───────────── */
+
+const KATYDID_LEG: LegSpec = { femur: 0.075, tibia: 0.08, tarsus: 0.04, thick: 0.008, tarsi: 4, teeth: 3 };
+const KATYDID_HIND: JumpLegSpec = { knee: [0.01, 0.09, -0.24], foot: [0.004, -0.15, 0.17], thick: [0.013, 0.022], shin: 0.0055, tarsus: 0.045, spines: 8 };
+
+/** 大きな 頭：顔は たてに 長く、うしろへ まるく ふくらむ */
+const katydidHeadGeo = () =>
+  bodyGeo('katydidHead', [[-0.045, 0.036, 0.06, -0.03], [-0.015, 0.046, 0.072, -0.05], [0.02, 0.045, 0.07, -0.062], [0.045, 0.034, 0.05, -0.066], [0.056, 0, 0.02, -0.05]], { nt: 2.2 });
+
+/** みじかい 前ばね（オス）：はらの まん中までで、つけねは こすりあわせて 鳴く 茶色の ところ */
+const katydidWingGeo = () =>
+  shellGeo('katydidWing', [[-0.17, 0.006, 0.004], [-0.15, 0.03, 0.02], [-0.08, 0.046, 0.034], [-0.01, 0.05, 0.038], [0.03, 0.04, 0.03]], { base: -0.022, nt: 2.4, suture: 0.002, rings: 22, radial: 18 });
+
+function katydidWingMap() {
+  return paint('katydidWing', 128, (g, s) => {
+    g.fillStyle = '#8aa848';
+    g.fillRect(0, 0, s, s);
+    // せなかの まん中（鳴く ところ）は 茶色
+    const grd = g.createLinearGradient(0, 0, s, 0);
+    grd.addColorStop(0.3, 'rgba(130, 96, 50, 0)');
+    grd.addColorStop(0.42, 'rgba(130, 96, 50, 0.9)');
+    grd.addColorStop(0.58, 'rgba(130, 96, 50, 0.9)');
+    grd.addColorStop(0.7, 'rgba(130, 96, 50, 0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s * 0.7);
+    // わきに 黒い てん（ヒガシキリギリス）
+    g.fillStyle = '#2a2418';
+    for (let i = 0; i < 7; i++) {
+      for (const x of [0.18, 0.82]) {
+        g.beginPath();
+        g.arc(x * s + Math.sin(i * 2.3) * s * 0.03, s * (0.15 + i * 0.12), s * 0.022, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  });
+}
+
+/** みどりの 太った バッタの なかま。からだより 長い 糸の ような 触角、とげの ある 長い あし */
+export function Kirigirisu({ anim }: { anim: AnimRef }) {
+  const body = useBodyMotion(anim, 1);
+  const wing = useRef<THREE.Group>(null);
+  const skin = useMemo<MatOpts>(() => ({ roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4, bumpMap: grainBump(61, 64), bumpScale: 0.3 }), []);
+  const wingSurf = useMemo<MatOpts>(() => ({ roughness: 0.5, clearcoat: 0.3, map: katydidWingMap(), normalMap: striaeNormal(9, 0.8), normalScale: 0.6 }), []);
+  useFrame(() => {
+    const a = anim.current;
+    // 鳴く ときは 前ばねを すこし もちあげて こすりあわせる
+    if (wing.current) wing.current.rotation.x = -0.05 - Math.abs(Math.sin(a.t * 26)) * 0.14 * a.sing;
+  });
+  return (
+    <group ref={body} position={[0, 0.03, 0]}>
+      <Part geometry={katydidHeadGeo()} color="#7fa63e" surface={skin} position={[0, 0.085, 0.18]} castShadow />
+      <CompoundEye position={[0.038, 0.11, 0.19]} size={[0.014, 0.018, 0.016]} color="#6a5a3a" />
+      <CompoundEye position={[-0.038, 0.11, 0.19]} size={[0.014, 0.018, 0.016]} color="#6a5a3a" />
+      <Antenna position={[0.012, 0.13, 0.22]} side={1} length={0.62} thick={0.0035} kind="filiform" color="#8a7a4a" anim={anim} rotation={[0.25, 0.35, 0]} />
+      <Antenna position={[-0.012, 0.13, 0.22]} side={-1} length={0.62} thick={0.0035} kind="filiform" color="#8a7a4a" anim={anim} rotation={[0.25, 0.35, 0]} />
+      {/* 前胸：くらの ような 形で 長い。せなかに 茶色の すじ */}
+      <Part geometry={saddleGeo(0.02)} color="#7aa03e" surface={skin} position={[0, 0.09, 0.085]} scale={[0.06, 0.06, 0.085]} castShadow />
+      <group ref={wing} position={[0, 0.1, 0.02]}>
+        <Part geometry={katydidWingGeo()} color="#ffffff" surface={wingSurf} castShadow />
+      </group>
+      {/* 太い はら */}
+      <Part geometry={abdomenZ(8)} color="#8aae4a" surface={skin} position={[0, 0.07, -0.09]} scale={[0.052, 0.05, 0.15]} castShadow />
+      {[1, -1].map((s) => (
+        <M key={s} geo={GEO.cylinder()} color="#6a8a3a" position={[s * 0.012, 0.075, -0.245]} rotation={[Math.PI / 2 - 0.3, 0, s * 0.3]} scale={[0.004, 0.03, 0.004]} />
+      ))}
+      {[0, 1].map((p) => (
+        <group key={p} position={[0, 0.045, 0.12 - p * 0.06]}>
+          <Leg position={[0.035, 0, 0]} side={1} pair={p} spec={KATYDID_LEG} color="#7aa03e" anim={anim} spread={0.4} />
+          <Leg position={[-0.035, 0, 0]} side={-1} pair={p} spec={KATYDID_LEG} color="#7aa03e" anim={anim} spread={0.4} />
+        </group>
+      ))}
+      {[1, -1].map((s) => (
+        <JumpLeg key={s} position={[s * 0.05, 0.07, 0.0]} side={s as 1 | -1} spec={KATYDID_HIND} color="#7ea442" shinColor="#6e9238" surface={skin} anim={anim} kick="spray" />
+      ))}
+    </group>
+  );
+}

@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GEO, mat, sharedGeo, SURF, type MatOpts } from '../three/materials';
-import { grainBump, monshiroWing, veinWing, paint, striaeNormal } from '../three/textures';
+import { grainBump, monshiroWing, veinWing, paint, ringPaint, striaeNormal } from '../three/textures';
 import { newAnim, type CreatureAnim } from './anim';
 import { M, useBodyMotion } from './common';
 import { mergedGeo, shapeGeo, shapedTube, shellGeo as loftShell, taperedTube, abdomenY, abdomenZ, bodyGeo, saddleGeo, shieldGeo, elytronHalf, spiderAbdomen, spiderLeg } from './geom';
@@ -10,6 +10,8 @@ import { Antenna, CompoundEye, JumpLeg, Leg, LiteContext, Part, type AntennaKind
 import { Ashidakagumo, Herakuresu, Kabakikomachigumo, Kurodokushibogumo, Ooenmahanmyou, Ruburon, Tarantula } from './exotics';
 import { GiantCentipede } from './predators';
 import { Dangomushi, Mimizu } from './soil';
+import { Amagaeru, Kirigirisu, Konohamushi, Mitsubachi, Tamamushi } from './familiar';
+import { MiyamaKuwagata } from './kuwagata';
 
 /**
  * にわに ときどき 来る「おきゃくさん」。育てる 虫より 軽い つくりにして、
@@ -234,12 +236,25 @@ const cicadaWing = (s: THREE.Shape) => {
 
 const CICADA_LEG: LegSpec = { femur: 0.045, tibia: 0.045, tarsus: 0.03, thick: 0.008, tarsi: 3 };
 
-export function Aburazemi({ anim }: { anim: AnimRef }) {
+interface CicadaLook {
+  /** 頭・胸の 地の 色 */
+  body: string;
+  /** 腹の 色 */
+  abdomen: string;
+  eye: string;
+  /** はねの 材質（アブラゼミは すけない 茶色、ミンミンゼミは すきとおる） */
+  wing: () => THREE.Material;
+  /** 頭・胸の もよう（[位置, 大きさ, 色]） */
+  marks: Array<[[number, number, number], [number, number, number], string]>;
+  /** 腹の 白い 粉（ミンミンゼミ） */
+  powder?: string;
+}
+
+function Cicada({ anim, look }: { anim: AnimRef; look: CicadaLook }) {
   const body = useBodyMotion(anim, 0);
   const wings = useRef<THREE.Group>(null);
   const geo = shapeGeo('cicadaWing', cicadaWing);
-  // はねは 茶色で すけない（アブラゼミの とくちょう）
-  const wingMat = useMemo(() => mat('#ffffff', { map: veinWing('#7a5130', '#3a2414', 1), side: THREE.DoubleSide, roughness: 0.5 }), []);
+  const wingMat = useMemo(look.wing, [look]);
   useFrame(() => {
     const a = anim.current;
     if (wings.current) {
@@ -255,14 +270,16 @@ export function Aburazemi({ anim }: { anim: AnimRef }) {
   return (
     <group ref={body}>
       {/* 頭（はばが ひろく、目が 左右に はなれる） */}
-      <Part geometry={GEO.sphere()} color="#2a2420" surface={SURF.chitin(0.5)} position={[0, 0.05, 0.15]} scale={[0.055, 0.03, 0.03]} />
-      <CompoundEye position={[0.055, 0.06, 0.15]} size={0.018} color="#5a4a32" />
-      <CompoundEye position={[-0.055, 0.06, 0.15]} size={0.018} color="#5a4a32" />
-      {/* 胸：黒地に 褐色の もよう */}
-      <Part geometry={shieldGeo()} color="#2a2420" surface={SURF.chitin(0.6)} position={[0, 0.055, 0.07]} scale={[0.055, 0.04, 0.065]} castShadow />
-      <M geo={GEO.sphere()} color="#6b4a2a" position={[0, 0.088, 0.07]} scale={[0.03, 0.01, 0.04]} />
+      <Part geometry={GEO.sphere()} color={look.body} surface={SURF.chitin(0.5)} position={[0, 0.05, 0.15]} scale={[0.055, 0.03, 0.03]} />
+      <CompoundEye position={[0.055, 0.06, 0.15]} size={0.018} color={look.eye} />
+      <CompoundEye position={[-0.055, 0.06, 0.15]} size={0.018} color={look.eye} />
+      {/* 胸 */}
+      <Part geometry={shieldGeo()} color={look.body} surface={SURF.chitin(0.6)} position={[0, 0.055, 0.07]} scale={[0.055, 0.04, 0.065]} castShadow />
+      {look.marks.map(([p, sc, c], i) => (
+        <M key={i} geo={GEO.sphere()} color={c} position={p} scale={sc} />
+      ))}
       {/* 顔の ふくらみ（樹液を すい上げる 筋肉）と、ストローの ような 口 */}
-      <M color="#3a2c22" surface={SURF.chitin(0.5)} position={[0, 0.04, 0.172]} scale={[0.024, 0.022, 0.016]} />
+      <M color={look.body} surface={SURF.chitin(0.5)} position={[0, 0.04, 0.172]} scale={[0.024, 0.022, 0.016]} />
       <M geo={GEO.cylinder()} color="#2a1c14" position={[0, 0.02, 0.12]} rotation={[Math.PI / 2 - 0.12, 0, 0]} scale={[0.004, 0.1, 0.004]} />
       {[0, 1, 2].map((p) =>
         [1, -1].map((s) => (
@@ -270,7 +287,8 @@ export function Aburazemi({ anim }: { anim: AnimRef }) {
         )),
       )}
       {/* 腹 */}
-      <Part geometry={abdomenZ(6)} color="#2f2924" surface={SURF.chitin(0.5)} position={[0, 0.045, -0.06]} scale={[0.048, 0.04, 0.09]} />
+      <Part geometry={abdomenZ(6)} color={look.abdomen} surface={SURF.chitin(0.5)} position={[0, 0.045, -0.06]} scale={[0.048, 0.04, 0.09]} />
+      {look.powder ? <M color={look.powder} surface={{ roughness: 0.95 }} position={[0, 0.03, -0.05]} scale={[0.04, 0.025, 0.06]} /> : null}
       <group ref={wings} position={[0, 0.09, 0.09]}>
         {[1, -1].map((s) => (
           <group key={s} scale={[s, 1, 1]}>
@@ -284,6 +302,44 @@ export function Aburazemi({ anim }: { anim: AnimRef }) {
       </group>
     </group>
   );
+}
+
+// はねは 茶色で すけない（アブラゼミの とくちょう）。胸は 黒地に 褐色の もよう
+const ABURA: CicadaLook = {
+  body: '#2a2420',
+  abdomen: '#2f2924',
+  eye: '#5a4a32',
+  wing: () => mat('#ffffff', { map: veinWing('#7a5130', '#3a2414', 1), side: THREE.DoubleSide, roughness: 0.5 }),
+  marks: [[[0, 0.088, 0.07], [0.03, 0.01, 0.04], '#6b4a2a']],
+};
+
+export function Aburazemi({ anim }: { anim: AnimRef }) {
+  return <Cicada anim={anim} look={ABURA} />;
+}
+
+/* ───────────── ミンミンゼミ（docs/visitors-research-9.md） ───────────── */
+
+// 黒地に 青みどりの もよう。はねは すきとおり、腹の 下がわに 白い 粉
+const MINMIN: CicadaLook = {
+  body: '#1c1e1a',
+  abdomen: '#22231e',
+  eye: '#4a5040',
+  wing: () => mat('#ffffff', { map: veinWing('#d8ece2', '#2c4a30', 0.22), opacity: 0.75, side: THREE.DoubleSide, depthWrite: false, roughness: 0.15 }),
+  marks: [
+    // 前胸の ふちどり（えりの ような 帯）と、中胸の もよう（ひらたく 小さく）
+    // 胸の 面に 半分 うめて、もようだけが 見える ように する
+    [[0, 0.0865, 0.106], [0.038, 0.004, 0.007], '#4f9a6a'],
+    [[0.026, 0.0885, 0.07], [0.007, 0.004, 0.022], '#4f9a6a'],
+    [[-0.026, 0.0885, 0.07], [0.007, 0.004, 0.022], '#4f9a6a'],
+    [[0, 0.0915, 0.05], [0.011, 0.004, 0.009], '#5aa874'],
+    // 頭の まんなか
+    [[0, 0.0785, 0.152], [0.014, 0.004, 0.007], '#4f9a6a'],
+  ],
+  powder: '#e8ece6',
+};
+
+export function Minminzemi({ anim }: { anim: AnimRef }) {
+  return <Cicada anim={anim} look={MINMIN} />;
 }
 
 /* ───────────── アキアカネ（秋の 赤い オス） ───────────── */
@@ -716,23 +772,6 @@ export function Shouryou({ anim }: { anim: AnimRef }) {
       ))}
     </group>
   );
-}
-
-/* ───────────── 体の 輪の もよう（ロフトの v 方向に 色を ぬる） ───────────── */
-
-/**
- * bodyGeo の 軸（z0 → z1）に そって 輪の 色を ぬる。ロフトは 両はしほど 細かく 輪を 置く（v と z が 比例しない）ので、
- * 行ごとに z を 計算して pick(z) の 色で ぬる。CanvasTexture は flipY なので、canvas の 上の 行が v = 1。
- */
-function ringPaint(key: string, z0: number, z1: number, pick: (z: number) => string) {
-  return paint(`ring:${key}`, 256, (g, s) => {
-    for (let r = 0; r < s; r++) {
-      const v = 1 - (r + 0.5) / s;
-      const z = z0 + (z1 - z0) * (0.5 - 0.5 * Math.cos(Math.PI * v));
-      g.fillStyle = pick(z);
-      g.fillRect(0, r, s, 1);
-    }
-  });
 }
 
 /* ───────────── オニヤンマ（日本で いちばん 大きな トンボ） ───────────── */
@@ -1463,4 +1502,11 @@ export const VISITOR_MODELS = {
   ooenmahanmyou: Ooenmahanmyou,
   mimizu: Mimizu,
   ashidakagumo: Ashidakagumo,
+  tamamushi: Tamamushi,
+  konohamushi: Konohamushi,
+  amagaeru: Amagaeru,
+  miyamakuwagata: MiyamaKuwagata,
+  minminzemi: Minminzemi,
+  mitsubachi: Mitsubachi,
+  kirigirisu: Kirigirisu,
 } as const;

@@ -71,7 +71,7 @@ describe('garden visitors', () => {
     }
   });
   it('explains what non-insects are', () => {
-    for (const id of ['dangomushi', 'jorougumo', 'katatsumuri', 'seakagokegumo', 'oomukade', 'kurodokushibogumo', 'kabakikomachigumo', 'ruburon', 'tarantula', 'mimizu', 'ashidakagumo'] as const)
+    for (const id of ['dangomushi', 'jorougumo', 'katatsumuri', 'seakagokegumo', 'oomukade', 'kurodokushibogumo', 'kabakikomachigumo', 'ruburon', 'tarantula', 'mimizu', 'ashidakagumo', 'amagaeru'] as const)
       expect(VISITORS[id].notInsect).toBeTruthy();
   });
   it('brings the earthworm and the huntsman spider out at night', () => {
@@ -84,5 +84,27 @@ describe('garden visitors', () => {
     expect(VISITORS.ashidakagumo.caution).toBeTruthy();
     expect(visitorsAt(false)).not.toContain('mimizu');
     expect(visitorsAt(true)).toEqual(expect.arrayContaining(['mimizu', 'ashidakagumo']));
+  });
+  it('adds familiar Japanese insects, the tree frog and the leaf insect', () => {
+    // セミは 奥の 板に とまって 鳴き、キリギリス・カエルは 上の 段で 鳴く
+    expect(VISITORS.minminzemi).toMatchObject({ where: 'post', flier: true, time: 'day', call: 'minmin' });
+    expect(VISITORS.kirigirisu).toMatchObject({ where: 'ground', react: 'hop', time: 'day', call: 'gichon' });
+    expect(VISITORS.amagaeru).toMatchObject({ where: 'ground', react: 'hop', flier: false, call: 'croak' });
+    // タマムシ・ミヤマクワガタは 飛んで きて 奥の 板（木の みき）に とまる
+    expect(VISITORS.tamamushi).toMatchObject({ where: 'post', flier: true, time: 'day' });
+    expect(VISITORS.miyamakuwagata).toMatchObject({ where: 'post', flier: true, react: 'warn' });
+    // ミツバチは 刺すので、見つけた ときは まず「そっと みてね」（クイズでも さわって よい 子に しない）
+    expect(VISITORS.mitsubachi.safety).toBe(true);
+    expect(VISITORS.mitsubachi.facts[0]).toMatch(/はり/);
+    // カエルは 手を あらう 話、コノハムシは 日本に いない
+    expect(VISITORS.amagaeru.facts.join('')).toMatch(/てを あらおう/);
+    expect(VISITORS.konohamushi.abroad).toBeTruthy();
+    expect(VISITORS.konohamushi.caution).toMatch(/植物防疫法/);
+    for (const id of ['tamamushi', 'miyamakuwagata', 'minminzemi', 'mitsubachi', 'kirigirisu'] as const) {
+      expect(VISITORS[id].abroad).toBeUndefined();
+      expect(VISITORS[id].notInsect).toBeUndefined();
+    }
+    expect(visitorsAt(false)).toEqual(expect.arrayContaining(['tamamushi', 'minminzemi', 'mitsubachi', 'kirigirisu', 'amagaeru', 'konohamushi', 'miyamakuwagata']));
+    expect(visitorsAt(true)).not.toContain('minminzemi');
   });
 });

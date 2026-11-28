@@ -5,7 +5,7 @@ import { audio } from '../../audio/audio';
 import { newAnim } from '../../creatures/anim';
 import { GestureRunner, type Gesture } from '../../creatures/gestures';
 import { JoroWeb, VISITOR_MODELS } from '../../creatures/visitors';
-import { discoveryFact, VISITORS, visitorsAt, type VisitorId } from '../../data/visitors';
+import { discoveryFact, VISITORS, visitorsAt, type VisitorDef, type VisitorId } from '../../data/visitors';
 import { FIRST_VISIT_AFTER, nextGap, pickSpot, pickVisitor, STAY_SECONDS } from '../../sim/visitors';
 import { env } from '../../state/env';
 import { FLAGS } from '../../state/flags';
@@ -48,6 +48,12 @@ const NO_GESTURES: Gesture[] = [];
 const HAIR_KICKERS = new Set<VisitorId>(['ruburon', 'tarantula']);
 /** ゆっくり はう 子（ちかくから 来て、歩みも おそい） */
 const CRAWLERS = new Set<VisitorId>(['katatsumuri', 'mimizu']);
+/** いる 間は ちょこちょこ 歩かず、その場に すわって いる 子（カエル） */
+const SITTERS = new Set<VisitorId>(['amagaeru']);
+/** いる 間 ずっと 風に ゆれる 葉の まねを する 子（コノハムシ） */
+const SWAYERS = new Set<VisitorId>(['konohamushi']);
+/** 鳴く 間隔（秒） */
+const CALL_GAP: Record<NonNullable<VisitorDef['call']>, number> = { cicada: 7, minmin: 8, chirp: 4.5, croak: 5, gichon: 4 };
 
 function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void }) {
   const def = VISITORS[id];
@@ -89,6 +95,11 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
     a.startle = Math.max(0, a.startle - dt * 1.3);
     // とまって いる 間は、ときどき 触角や 前あしの 手入れを したり、まわりを 見回したり する
     gestures.current.update(dt, a, def.where === 'air' ? NO_GESTURES : REST_GESTURES, s.phase === 'stay' && a.walk === 0 && a.sing === 0 && a.flap === 0);
+    // コノハムシは 風に ゆれる 葉の ように、いる 間 ずっと ゆらゆら。さわると 大きく ゆれてから、ぴたっと 止まる
+    if (SWAYERS.has(id)) {
+      const swaying = s.phase === 'stay' || s.phase === 'arrive' || (s.phase === 'react' && s.t < 1.6);
+      a.sway = THREE.MathUtils.damp(a.sway, swaying ? (s.phase === 'react' ? 1.8 : 1) : 0, 3, dt);
+    }
     if (s.phase === 'arrive') {
       const k = Math.min(1, s.t / 1.6);
       const e = 1 - (1 - k) ** 3;
@@ -113,23 +124,24 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
         a.flap = soft ? 0.6 + Math.sin(a.t * 0.5) * 0.4 : 1;
       } else if (def.where === 'post') {
         a.flap = 0;
-        if (def.call === 'cicada' && a.t - lastBuzz.current > 7) {
+        // セミは ときどき 鳴く
+        if (def.call && a.t - lastBuzz.current > CALL_GAP[def.call]) {
           lastBuzz.current = a.t;
-          audio.play('cicada');
+          audio.play(def.call);
         }
       } else {
         a.flap = 0;
-        // ときどき ちょこちょこ 歩く
+        // ときどき ちょこちょこ 歩く（カエルは すわった まま）
         const step = Math.max(0, Math.sin(a.t * 0.8));
-        a.walk = step > 0.7 ? 1 : 0;
+        a.walk = step > 0.7 && !SITTERS.has(id) ? 1 : 0;
         if (a.walk) a.gait += dt * (CRAWLERS.has(id) ? 2 : 8);
-        // コオロギは ときどき はねを こすって なく
-        if (def.call === 'chirp') {
-          if (a.t - lastBuzz.current > 4.5) {
+        // コオロギ・キリギリスは はねを こすって、カエルは のどの ふくろを ふくらませて なく
+        if (def.call) {
+          if (a.t - lastBuzz.current > CALL_GAP[def.call]) {
             lastBuzz.current = a.t;
-            audio.play('chirp');
+            audio.play(def.call);
           }
-          a.sing = a.t - lastBuzz.current < 1.4 ? 1 : 0;
+          a.sing = a.t - lastBuzz.current < (def.call === 'croak' ? 0.75 : 1.4) ? 1 : 0;
           if (a.sing) a.walk = 0;
         }
       }
@@ -226,7 +238,15 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
           const first = !useProgress.getState().visitors.includes(id);
           useProgress.getState().foundVisitor(id);
           audio.play(
-            def.react === 'warn' ? (def.warnSfx ?? 'clack') : def.react === 'curl' || def.react === 'walk' || def.react === 'stay' ? 'pop' : def.call === 'cicada' ? 'cicada' : 'flap',
+            def.react === 'warn'
+              ? (def.warnSfx ?? 'clack')
+              : def.react === 'curl' || def.react === 'walk' || def.react === 'stay'
+                ? 'pop'
+                : def.call === 'cicada' || def.call === 'minmin'
+                  ? 'cicada'
+                  : def.call === 'croak'
+                    ? 'bounce'
+                    : 'flap',
           );
           // ホタルは タップで ぱっと ひかる（ほかの 子は spray を 反応に 使う）
           if (id === 'hotaru') anim.current.spray = 1;

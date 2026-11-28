@@ -23,6 +23,9 @@ export type SfxName =
   | 'nope'
   | 'squeak'
   | 'cicada'
+  | 'minmin'
+  | 'croak'
+  | 'gichon'
   | 'shutter'
   | 'correct'
   | 'clack'
@@ -213,6 +216,30 @@ class AudioEngine {
       case 'cicada':
         // アブラゼミの「ジジジ…」（ざらついた 連続音）
         for (let i = 0; i < 14; i++) this.noiseBurst(t + i * 0.05, 0.05, { type: 'bandpass', freq: 4200 + (i % 3) * 300, q: 4, gain: 0.12 });
+        break;
+      case 'minmin': {
+        // ミンミンゼミの「ミーン ミンミンミン ミー」：高い 音の うなりを 強弱で くりかえす
+        const beats = [0.5, 0.22, 0.22, 0.22, 0.45];
+        let at = t;
+        beats.forEach((d, i) => {
+          this.tone(3900 - i * 60, at, d, { type: 'sawtooth', gain: 0.035, attack: 0.06, slideTo: 3500 });
+          this.noiseBurst(at, d, { type: 'bandpass', freq: 4200, q: 8, gain: 0.08 });
+          at += d + 0.04;
+        });
+        break;
+      }
+      case 'croak':
+        // アマガエルの「グエッ グエッ」：ざらついた みじかい 声の 連なり
+        for (let i = 0; i < 4; i++) {
+          this.tone(560, t + i * 0.2, 0.12, { type: 'square', gain: 0.07, slideTo: 380 });
+          this.noiseBurst(t + i * 0.2, 0.1, { type: 'bandpass', freq: 1200, q: 3, gain: 0.12 });
+        }
+        break;
+      case 'gichon':
+        // キリギリスの「ギーッ チョン」：ざらついた ギー と、はじける チョン
+        for (let i = 0; i < 12; i++) this.noiseBurst(t + i * 0.028, 0.03, { type: 'bandpass', freq: 6200, q: 5, gain: 0.12 });
+        this.noiseBurst(t + 0.5, 0.05, { type: 'bandpass', freq: 5200, q: 3, gain: 0.22 });
+        this.tone(3200, t + 0.5, 0.05, { type: 'square', gain: 0.04 });
         break;
       case 'shutter':
         this.noiseBurst(t, 0.05, { type: 'highpass', freq: 2500, gain: 0.35 });

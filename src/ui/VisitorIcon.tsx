@@ -422,6 +422,105 @@ const DRAW: Record<VisitorId, ReactElement> = {
       <path d="M50 44 V56" stroke="#4e3824" strokeWidth={2.5} />
     </g>
   ),
+  tamamushi: (
+    <g>
+      {[40, 54, 66].map((y) => (
+        <path key={y} d={`M38 ${y} L22 ${y + 6} M62 ${y} L78 ${y + 6}`} {...S} strokeWidth={3} />
+      ))}
+      {/* 細長く おしりが とがる。みどりに 赤むらさきの 帯 2 本 */}
+      <path d="M34 34 Q32 70 50 96 Q68 70 66 34 Z" fill="#1f9a46" {...S} />
+      <path d="M41 34 Q40 64 47 86 M59 34 Q60 64 53 86" fill="none" stroke="#9a2a6e" strokeWidth={6} strokeLinecap="round" />
+      <path d="M50 34 V94" {...S} strokeWidth={2} />
+      <path d="M36 22 Q50 18 64 22 L66 34 Q50 36 34 34 Z" fill="#1f9a46" {...S} />
+      <path d="M43 22 V34 M57 22 V34" stroke="#9a2a6e" strokeWidth={4} />
+      <ellipse cx="50" cy="16" rx="9" ry="6" fill="#2f9a4a" {...S} />
+      <path d="M45 11 l-6 -7 M55 11 l6 -7" {...S} strokeWidth={2.5} />
+    </g>
+  ),
+  konohamushi: (
+    <g>
+      {/* 葉っぱの ような 平たい はらと、ひれの ある あし */}
+      <path d="M40 40 Q22 34 16 22 Q30 22 42 34 M60 40 Q78 34 84 22 Q70 22 58 34" fill="#86b046" {...S} strokeWidth={2.5} />
+      <path d="M40 52 Q20 56 12 70 Q28 66 42 58 M60 52 Q80 56 88 70 Q72 66 58 58" fill="#86b046" {...S} strokeWidth={2.5} />
+      <path d="M50 38 C20 46 18 76 50 98 C82 76 80 46 50 38 Z" fill="#93bb52" {...S} />
+      <path d="M50 40 V96 M50 54 L36 62 M50 54 L64 62 M50 68 L34 76 M50 68 L66 76 M50 82 L40 88 M50 82 L60 88" fill="none" stroke="#d6e496" strokeWidth={2} />
+      <ellipse cx="50" cy="32" rx="7" ry="9" fill="#8ab44a" {...S} />
+      <circle cx="50" cy="18" r="6" fill="#8cb64c" {...S} />
+      <path d="M47 13 l-3 -6 M53 13 l3 -6" {...S} strokeWidth={2} />
+    </g>
+  ),
+  amagaeru: (
+    <g>
+      {/* 上から 見た カエル（頭が 上）。目の すじと、ゆびの 吸盤 */}
+      <path d="M30 70 Q12 66 14 88 M70 70 Q88 66 86 88" fill="none" stroke="#5fb03a" strokeWidth={8} strokeLinecap="round" />
+      <path d="M34 44 Q20 48 20 60 M66 44 Q80 48 80 60" fill="none" stroke="#62b63c" strokeWidth={6} strokeLinecap="round" />
+      {[[14, 90], [8, 84], [20, 94], [86, 90], [92, 84], [80, 94], [18, 62], [82, 62]].map(([x, y]) => (
+        <circle key={`${x}${y}`} cx={x} cy={y} r="3.5" fill="#6abd44" {...S} strokeWidth={2} />
+      ))}
+      <path d="M50 18 C26 18 24 48 28 66 C32 84 68 84 72 66 C76 48 74 18 50 18 Z" fill="#6fc043" {...S} />
+      <path d="M28 30 Q34 34 38 44 M72 30 Q66 34 62 44" fill="none" stroke="#4e3a26" strokeWidth={4} strokeLinecap="round" />
+      <circle cx="36" cy="30" r="7" fill="#a8822e" {...S} strokeWidth={2.5} />
+      <circle cx="64" cy="30" r="7" fill="#a8822e" {...S} strokeWidth={2.5} />
+      <path d="M32 30 H40 M60 30 H68" stroke="#0c0a08" strokeWidth={3} strokeLinecap="round" />
+    </g>
+  ),
+  miyamakuwagata: (
+    <g>
+      {[50, 62, 74].map((y, i) => (
+        <path key={y} d={`M36 ${y} L${18 - i * 2} ${y + 6} M64 ${y} L${82 + i * 2} ${y + 6}`} {...S} />
+      ))}
+      <path d="M32 48 Q30 94 50 96 Q70 94 68 48 Z" fill="#4a2e18" {...S} />
+      <path d="M50 48 V96" {...S} strokeWidth={2} />
+      <path d="M32 38 Q50 34 68 38 L68 50 Q50 52 32 50 Z" fill="#4a2e18" {...S} />
+      {/* 頭の うしろの 耳の ような でっぱり */}
+      <path d="M28 32 L26 24 Q36 20 50 22 Q64 20 74 24 L72 32 Q60 38 50 36 Q40 38 28 32 Z" fill="#5a3a1e" {...S} />
+      {/* 先が ふたまたの 大あご */}
+      <path d="M42 24 Q34 10 40 2 M40 6 L46 6 M58 24 Q66 10 60 2 M60 6 L54 6" fill="none" stroke="#3a2414" strokeWidth={5} strokeLinecap="round" />
+    </g>
+  ),
+  minminzemi: (
+    <g>
+      <path d="M44 40 C30 50 26 74 34 90 C42 86 48 66 50 46 Z M56 40 C70 50 74 74 66 90 C58 86 52 66 50 46 Z" fill="#e8f4ee" fillOpacity={0.6} {...S} strokeWidth={2.5} />
+      <path d="M44 48 L38 70 M56 48 L62 70" stroke="#4f9a6a" strokeWidth={1.5} />
+      <ellipse cx="50" cy="38" rx="16" ry="14" fill="#1c1e1a" {...S} />
+      <path d="M38 30 Q50 26 62 30 M40 40 Q44 36 46 44 M60 40 Q56 36 54 44" fill="none" stroke="#5aa874" strokeWidth={3} strokeLinecap="round" />
+      <circle cx="36" cy="28" r="5" fill="#4a5040" {...S} strokeWidth={2} />
+      <circle cx="64" cy="28" r="5" fill="#4a5040" {...S} strokeWidth={2} />
+    </g>
+  ),
+  mitsubachi: (
+    <g>
+      <ellipse cx="30" cy="38" rx="20" ry="11" fill="#eef3f5" fillOpacity={0.75} {...S} strokeWidth={2} transform="rotate(-25 30 38)" />
+      <ellipse cx="70" cy="38" rx="20" ry="11" fill="#eef3f5" fillOpacity={0.75} {...S} strokeWidth={2} transform="rotate(25 70 38)" />
+      <ellipse cx="50" cy="68" rx="15" ry="22" fill="#231c15" {...S} />
+      {[58, 68, 78].map((y) => (
+        <path key={y} d={`M37 ${y} Q50 ${y + 3} 63 ${y}`} fill="none" stroke="#a88a52" strokeWidth={4} />
+      ))}
+      <ellipse cx="50" cy="40" rx="13" ry="11" fill="#6a5a40" {...S} />
+      <ellipse cx="50" cy="22" rx="10" ry="9" fill="#1e1913" {...S} />
+      <path d="M45 15 Q40 8 34 8 M55 15 Q60 8 66 8" fill="none" {...S} strokeWidth={2} />
+      <circle cx="28" cy="66" r="5" fill="#e0a030" {...S} strokeWidth={2} />
+      <circle cx="72" cy="66" r="5" fill="#e0a030" {...S} strokeWidth={2} />
+    </g>
+  ),
+  kirigirisu: (
+    <g>
+      <path d="M42 46 L26 76 L22 96 M58 46 L74 76 L78 96" fill="none" stroke="#7ea442" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M44 34 L30 40 M56 34 L70 40 M44 40 L32 50 M56 40 L68 50" {...S} strokeWidth={3} />
+      <ellipse cx="50" cy="64" rx="12" ry="26" fill="#8aae4a" {...S} />
+      <path d="M40 44 Q50 40 60 44 L58 66 Q50 70 42 66 Z" fill="#8aa848" {...S} strokeWidth={2.5} />
+      <path d="M46 44 V60 M54 44 V60" stroke="#82603a" strokeWidth={3} />
+      {[48, 54, 60].map((y) => (
+        <g key={y}>
+          <circle cx="42" cy={y} r="1.8" fill="#2a2418" />
+          <circle cx="58" cy={y} r="1.8" fill="#2a2418" />
+        </g>
+      ))}
+      <ellipse cx="50" cy="32" rx="11" ry="10" fill="#7aa03e" {...S} />
+      <ellipse cx="50" cy="18" rx="10" ry="9" fill="#7fa63e" {...S} />
+      <path d="M46 10 Q30 0 6 8 M54 10 Q70 0 94 8" fill="none" stroke="#8a7a4a" strokeWidth={2} strokeLinecap="round" />
+    </g>
+  ),
 };
 
 export function VisitorIcon({ id, silhouette = false }: { id: VisitorId; silhouette?: boolean }) {
