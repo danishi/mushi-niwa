@@ -290,11 +290,15 @@ function waterQuestion(rand: Rand): Question | null {
 const visitorChoices = (ids: VisitorId[], rand: Rand) =>
   shuffle(ids, rand).map((x): Choice => ({ kind: 'visitor', id: x }));
 
+/** 見た目が にて いて、標本を 見ても 見わけにくい おきゃくさん（「だれ？」で いっしょに 出さない） */
+const LOOKALIKES: ReadonlyArray<ReadonlySet<VisitorId>> = [new Set<VisitorId>(['mitsubachi', 'afurikamitsubachi'])];
+const lookalike = (a: VisitorId, b: VisitorId) => LOOKALIKES.some((g) => g.has(a) && g.has(b));
+
 /** にわの おきゃくさんを 見せて「だれ？」 */
 function guestQuestion(rand: Rand, pool: VisitorId[]): Question {
   const id = pickOne(pool, rand);
   const v = VISITORS[id];
-  const a = arrange({ kind: 'visitor', id }, visitorChoices(VISITOR_ORDER.filter((x) => x !== id), rand), rand);
+  const a = arrange({ kind: 'visitor', id }, visitorChoices(VISITOR_ORDER.filter((x) => x !== id && !lookalike(id, x)), rand), rand);
   return {
     kind: 'guest',
     prompt: 'にわに きた この おきゃくさんは だれ？',

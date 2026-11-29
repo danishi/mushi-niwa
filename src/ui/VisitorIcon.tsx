@@ -503,6 +503,27 @@ const DRAW: Record<VisitorId, ReactElement> = {
       <circle cx="72" cy="66" r="5" fill="#e0a030" {...S} strokeWidth={2} />
     </g>
   ),
+  afurikamitsubachi: (
+    <g>
+      {/* 3 びきの 小さな 群れ（あめ色に 黒い 帯） */}
+      {(
+        [
+          [32, 34, -20],
+          [70, 42, 15],
+          [44, 74, -5],
+        ] as const
+      ).map(([x, y, r]) => (
+        <g key={x} transform={`translate(${x} ${y}) rotate(${r})`}>
+          <ellipse cx="-9" cy="-8" rx="10" ry="6" fill="#eef3f5" fillOpacity={0.75} {...S} strokeWidth={2} transform="rotate(-25 -9 -8)" />
+          <ellipse cx="9" cy="-8" rx="10" ry="6" fill="#eef3f5" fillOpacity={0.75} {...S} strokeWidth={2} transform="rotate(25 9 -8)" />
+          <ellipse cx="0" cy="8" rx="8" ry="12" fill="#c48a2c" {...S} strokeWidth={2.5} />
+          <path d="M-7 7 Q0 9 7 7 M-6 13 Q0 15 6 13" fill="none" stroke="#2a1a0e" strokeWidth={3} />
+          <ellipse cx="0" cy="-6" rx="6.5" ry="5.5" fill="#6a4a26" {...S} strokeWidth={2.5} />
+          <circle cx="0" cy="-14" r="4.5" fill="#241a10" {...S} strokeWidth={2} />
+        </g>
+      ))}
+    </g>
+  ),
   kirigirisu: (
     <g>
       <path d="M42 46 L26 76 L22 96 M58 46 L74 76 L78 96" fill="none" stroke="#7ea442" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />

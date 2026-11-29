@@ -52,6 +52,8 @@ const CRAWLERS = new Set<VisitorId>(['katatsumuri', 'mimizu']);
 const SITTERS = new Set<VisitorId>(['amagaeru']);
 /** いる 間 ずっと 風に ゆれる 葉の まねを する 子（コノハムシ） */
 const SWAYERS = new Set<VisitorId>(['konohamushi']);
+/** 何びきかの 群れで 来る 子（当たり判定を 大きく する） */
+const SWARMS = new Set<VisitorId>(['afurikamitsubachi']);
 /** 鳴く 間隔（秒） */
 const CALL_GAP: Record<NonNullable<VisitorDef['call']>, number> = { cicada: 7, minmin: 8, chirp: 4.5, croak: 5, gichon: 4 };
 
@@ -161,7 +163,8 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
           const back = new THREE.Vector3(0, 0.12, -0.2).multiplyScalar(def.scale).applyEuler(g.rotation).add(g.position);
           emitParticles('dust', back, 3);
         }
-        a.flap = 0;
+        // 空中の 群れ（アフリカナイズドミツバチ）は とんだ まま ぶんぶん 飛びまわって おどかす
+        a.flap = def.where === 'air' ? 1 : 0;
         a.walk = 0;
         if (s.t > 1.4) {
           s.phase = 'leave';
@@ -275,7 +278,7 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
           )}
         </group>
         {/* 小さい 子の 指でも あたる 大きめの 当たり判定 */}
-        <mesh visible={false} scale={def.where === 'ground' ? [0.7, 0.5, 0.7] : 0.7}>
+        <mesh visible={false} scale={def.where === 'ground' ? [0.7, 0.5, 0.7] : SWARMS.has(id) ? 1.1 : 0.7}>
           <sphereGeometry args={[1, 8, 6]} />
         </mesh>
       </group>

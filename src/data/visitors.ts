@@ -1,6 +1,6 @@
 /**
  * にわに ときどき 来る「おきゃくさん」。育てる ことは できないが、見つけて タップすると ずかんに のる。
- * 事実は docs/visitors-research.md（-2〜-9 も）の 出典つき 調査に もとづく。
+ * 事実は docs/visitors-research.md（-2〜-10 も）の 出典つき 調査に もとづく。
  */
 export type VisitorId =
   | 'shiokara'
@@ -39,6 +39,7 @@ export type VisitorId =
   | 'miyamakuwagata'
   | 'minminzemi'
   | 'mitsubachi'
+  | 'afurikamitsubachi'
   | 'kirigirisu';
 
 export interface VisitorDef {
@@ -50,8 +51,8 @@ export interface VisitorDef {
   where: 'air' | 'ground' | 'post';
   /** タップした ときの 反応（fly: とんで いく / hop: はねて いく / walk: あるいて いく / curl: まるまる・ひっこむ / stay: そのまま じっと / warn: 大あごを ならして おどかしてから とんで いく） */
   react: 'fly' | 'hop' | 'walk' | 'curl' | 'stay' | 'warn';
-  /** warn の ときの 音（オオスズメバチは 大あごの カチカチ、サシハリアリは おなかを こする キーキー、ヒアリは 針を 見せる シュッ） */
-  warnSfx?: 'clack' | 'squeak' | 'whoosh';
+  /** warn の ときの 音（オオスズメバチは 大あごの カチカチ、サシハリアリは おなかを こする キーキー、ヒアリは 針を 見せる シュッ、アフリカナイズドミツバチは はおとの ブーン） */
+  warnSfx?: 'clack' | 'squeak' | 'whoosh' | 'buzz';
   /** はねで とぶ（帰る ときに とんで いく） */
   flier: boolean;
   /** 来る 時間（夜は 暗いので night と any の 子だけ） */
@@ -964,6 +965,42 @@ export const VISITORS: Record<VisitorId, VisitorDef> = {
     ],
   },
 
+  afurikamitsubachi: {
+    id: 'afurikamitsubachi',
+    name: 'アフリカナイズドミツバチ',
+    kana: 'あふりかないずどみつばち',
+    scientific: 'Apis mellifera scutellata (hybrid)',
+    where: 'air',
+    react: 'warn',
+    warnSfx: 'buzz',
+    flier: true,
+    time: 'day',
+    facts: [
+      'すを まもる ちからが とても つよい ミツバチだよ。みつけたら ちかづかないで、そっと はなれて おとなに しらせてね',
+      '「キラービー」とも よばれるよ。でも、はりの どくの つよさは ふつうの ミツバチと おなじなんだ',
+      'アフリカの ミツバチと ヨーロッパの ミツバチから うまれた なかまだよ。{見|み}た{目|め}は ふつうの ミツバチと ほとんど おなじなんだ',
+      'よく みんなで ひっこしを するよ。ちいさな すきまや つちの あなにも すを つくるんだ',
+    ],
+    safety: true,
+    abroad: 'アフリカナイズドミツバチは にほんには いないよ。みなみアメリカや なかアメリカ、アメリカの みなみの ほうに すんで いるんだ。にほんに もちこまれた ことも ないよ',
+    caution:
+      'アフリカのミツバチとヨーロッパ系ミツバチの交雑から生まれた集団で、俗に「キラービー」と呼ばれます。1957年にブラジルの研究用の巣から逃げ出して中南米に広がり、1990年に米国テキサス州に達しました。日本には定着しておらず、持ちこまれた記録もありません。1匹の毒の強さはふつうのミツバチと同じですが、巣に近づくと多くのハチがすばやく出てきて、数百メートル追いかけてくることがあります。襲われたら手で払わず、顔と頭を守りながら建物や車の中へ走って逃げてください。水の中ややぶに隠れるのは危険です。刺されたら針を爪やカードのふちでこそげ落とし、たくさん刺されたときや、じんましん・息苦しさなど全身の症状が出たときは、すぐに救急車を呼んでください。',
+    color: '#c48a2c',
+    scale: 2.6,
+    sources: [
+      'https://www.nies.go.jp/biodiversity/invasive/DB/detail/60250.html',
+      'https://agresearchmag.ars.usda.gov/1996/mar/forum',
+      'https://ars.usda.gov/pacific-west-area/tucson-az/carl-hayden-bee-research-center/docs/africanized-honey-bees/africanized-honey-bees-overview',
+      'https://www.ars.usda.gov/pacific-west-area/Tucson-az/carl-hayden-bee-research-center/docs/africanized-honey-bees/safety-precautions-for-school/',
+      'https://hgic.clemson.edu/factsheet/africanized-honey-bees-and-south-carolina-apiculture/',
+      'https://fieldreport.caes.uga.edu/publications/B1290/',
+      'https://txbeeinspection.tamu.edu/public/africanized-bees/',
+      'https://sfyl.ifas.ufl.edu/sarasota/natural-resources/chemicals-in-the-environment/integrated-pest-management/africanized-honey-bees/',
+      'https://en.wikipedia.org/wiki/Africanized_bee',
+      'https://ja.wikipedia.org/wiki/%E3%82%A2%E3%83%95%E3%83%AA%E3%82%AB%E3%83%8A%E3%82%A4%E3%82%BA%E3%83%89%E3%83%9F%E3%83%84%E3%83%90%E3%83%81',
+    ],
+  },
+
   kirigirisu: {
     id: 'kirigirisu',
     name: 'キリギリス',
@@ -1010,6 +1047,7 @@ export const VISITOR_ORDER: VisitorId[] = [
   'herakuresu',
   'ooenmahanmyou',
   'mitsubachi',
+  'afurikamitsubachi',
   'oosuzumebachi',
   'kurooari',
   'hiari',

@@ -13,6 +13,9 @@ type AnimRef = { current: CreatureAnim };
 /** 棚に並べた小さな虫など、遠目の表示では細部を省いてドローコールを減らす */
 export const LiteContext = createContext(false);
 
+/** 群れで 来る おきゃくさんも 1 ぴきだけ 見せる（ずかん・クイズの 標本、アリの すの 通りすがり。外接箱で 大きさを そろえる ところ） */
+export const SoloContext = createContext(false);
+
 /** 1 つの部位のメッシュ。part を付けると かんさつモードで タップできる */
 export function Part({
   geometry,

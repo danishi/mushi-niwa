@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VISITORS, VISITOR_ORDER, visitorsAt } from './visitors';
+import { discoveryFact, VISITORS, VISITOR_ORDER, visitorsAt } from './visitors';
 
 describe('garden visitors', () => {
   it('lists every visitor once, each with facts and sources', () => {
@@ -106,5 +106,17 @@ describe('garden visitors', () => {
     }
     expect(visitorsAt(false)).toEqual(expect.arrayContaining(['tamamushi', 'minminzemi', 'mitsubachi', 'kirigirisu', 'amagaeru', 'konohamushi', 'miyamakuwagata']));
     expect(visitorsAt(true)).not.toContain('minminzemi');
+  });
+  it('adds the Africanized honey bee as a warning swarm from abroad', () => {
+    // 空中に 群れで 来て、タップすると はおとで おどかしてから 飛びさる
+    expect(VISITORS.afurikamitsubachi).toMatchObject({ where: 'air', react: 'warn', warnSfx: 'buzz', flier: true, time: 'day', safety: true });
+    // 見つけた ときは まず「そっと はなれて おとなに しらせる」。キラービーとも よばれる
+    expect(discoveryFact(VISITORS.afurikamitsubachi)).toMatch(/はなれ/);
+    expect(VISITORS.afurikamitsubachi.facts.join('')).toMatch(/キラービー/);
+    expect(VISITORS.afurikamitsubachi.abroad).toBeTruthy();
+    expect(VISITORS.afurikamitsubachi.notInsect).toBeUndefined();
+    expect(VISITORS.afurikamitsubachi.caution).toBeTruthy();
+    expect(visitorsAt(false)).toContain('afurikamitsubachi');
+    expect(visitorsAt(true)).not.toContain('afurikamitsubachi');
   });
 });

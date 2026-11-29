@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { audio } from '../../audio/audio';
 import { newAnim, type CreatureAnim } from '../../creatures/anim';
 import { SemiNymph } from '../../creatures/cicada';
+import { SoloContext } from '../../creatures/parts';
 import { MODELS, type ModelProps } from '../../creatures/registry';
 import { VISITOR_MODELS } from '../../creatures/visitors';
 import { SPECIES } from '../../data/species';
@@ -123,7 +124,9 @@ function SurfacePasserView({ p, onGone }: { p: Passer; onGone: () => void }) {
     const C = VISITOR_MODELS[p.id] as ComponentType<{ anim: AnimRef }>;
     model = (
       <group scale={VISITORS[p.id].scale}>
-        <C anim={anim} />
+        <SoloContext.Provider value={true}>
+          <C anim={anim} />
+        </SoloContext.Provider>
       </group>
     );
   }

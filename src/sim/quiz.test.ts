@@ -109,7 +109,11 @@ describe('quiz', () => {
         expect(c.kind).toBe('visitor');
         return c.kind === 'visitor' ? c.id : 'shiokara';
       });
-      if (q.kind === 'guest') expect(ids[q.answer]).toBe(q.guest);
+      if (q.kind === 'guest') {
+        expect(ids[q.answer]).toBe(q.guest);
+        // にた ミツバチどうしは いっしょに 出さない
+        expect(ids.includes('mitsubachi') && ids.includes('afurikamitsubachi')).toBe(false);
+      }
       if (q.kind === 'abroad') expect(ids.filter((id) => VISITORS[id].abroad)).toEqual([ids[q.answer]]);
       if (q.kind === 'safety') {
         expect(ids.filter((id) => VISITORS[id].safety)).toEqual([ids[q.answer]]);

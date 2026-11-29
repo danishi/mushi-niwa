@@ -1,16 +1,16 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useContext, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GEO, mat, type MatOpts } from '../three/materials';
 import { grainBump, paint, punctureNormal, ringPaint, striaeNormal, veinWing } from '../three/textures';
-import type { CreatureAnim } from './anim';
+import { newAnim, type CreatureAnim } from './anim';
 import { M, useBodyMotion } from './common';
 import { abdomenZ, bodyGeo, loft, mergedGeo, saddleGeo, shapeGeo, shapedTube, shellGeo } from './geom';
-import { Antenna, CompoundEye, JumpLeg, Leg, Part, type JumpLegSpec, type LegSpec } from './parts';
+import { Antenna, CompoundEye, JumpLeg, Leg, LiteContext, Part, SoloContext, type JumpLegSpec, type LegSpec } from './parts';
 
 /**
  * にわの おきゃくさん（docs/visitors-research-9.md）：ヤマトタマムシ・コノハムシ・ニホンアマガエル・
- * ニホンミツバチ・キリギリス。ミヤマクワガタは kuwagata.tsx、ミンミンゼミは visitors.tsx の セミの 部品。
+ * ニホンミツバチ・キリギリス、アフリカナイズドミツバチ（docs/visitors-research-10.md）。ミヤマクワガタは kuwagata.tsx、ミンミンゼミは visitors.tsx の セミの 部品。
  * anim.flap: 飛ぶ、anim.walk: 歩く、anim.spray: タップされた 反応、anim.sing: 鳴く
  */
 type AnimRef = { current: CreatureAnim };
@@ -502,26 +502,62 @@ function BeeWing({ anim, side, fore }: { anim: AnimRef; side: 1 | -1; fore: bool
   );
 }
 
-/** 黒っぽい からだに うすい 黄土色の 毛の 帯。後ろあしに 花粉の だんご */
-export function Mitsubachi({ anim }: { anim: AnimRef }) {
+/** ミツバチの 色。ニホンミツバチは 黒っぽく、アフリカナイズドミツバチは あめ色に 黒い 帯 */
+interface BeeLook {
+  key: string;
+  head: string;
+  thorax: string;
+  hair: string;
+  leg: string;
+  /** はらの 節 t（0 が おしりの 先、5 が つけね）と 節の 中の 位置 f（1 が 前の はし）から 色 */
+  gaster: (t: number, f: number) => string;
+  pollen: boolean;
+}
+
+const JAPANESE_BEE: BeeLook = {
+  key: 'mitsubachi',
+  head: '#1e1913',
+  thorax: '#3a3024',
+  hair: '#a89870',
+  leg: '#2a2018',
+  // 節の 前の はしに 毛の 帯（はらの つけねがわは 黄土色が 広い）
+  gaster: (_t, f) => (f > 0.74 ? '#8a7448' : '#1d1812'),
+  pollen: true,
+};
+
+/** アフリカナイズドミツバチ（docs/visitors-research-10.md）：セイヨウミツバチと ほぼ 同じ 見た目 */
+const AFRICANIZED_BEE: BeeLook = {
+  key: 'afurikamitsubachi',
+  head: '#241a10',
+  thorax: '#6a4a26',
+  hair: '#d8b878',
+  leg: '#3a2814',
+  // つけねがわの 節は あめ色で、うしろの ふちに 黒っぽい 帯。おしりの 先は 黒っぽい
+  gaster: (t, f) => {
+    if (f > 0.9) return '#c8a062';
+    if (t >= 2) return f > 0.38 ? '#c48a2c' : '#2a1a0e';
+    return f > 0.78 ? '#a06a24' : '#22160c';
+  },
+  pollen: false,
+};
+
+function HoneyBee({ anim, look, shadows = true }: { anim: AnimRef; look: BeeLook; shadows?: boolean }) {
   const body = useBodyMotion(anim, 0.6);
   const gaster = useRef<THREE.Group>(null);
-  const fur = useMemo<MatOpts>(() => ({ roughness: 0.85, sheen: 0.45, sheenColor: '#a89870' }), []);
+  const fur = useMemo<MatOpts>(() => ({ roughness: 0.85, sheen: 0.45, sheenColor: look.hair }), [look]);
   const band = useMemo<MatOpts>(
     () => ({
       roughness: 0.6,
       sheen: 0.35,
-      sheenColor: '#b8a478',
-      map: ringPaint('mitsubachi', BEE_GASTER[0], BEE_GASTER[1], (z) => {
+      sheenColor: look.hair,
+      map: ringPaint(look.key, BEE_GASTER[0], BEE_GASTER[1], (z) => {
         const [a, b, n] = BEE_SEGS;
         const t = ((z - a) / (b - a)) * n;
-        if (t < 0 || t > n) return '#201a14';
-        const f = t - Math.floor(t);
-        // 節の 前の はしに 毛の 帯（はらの つけねがわは 黄土色が 広い）
-        return f > 0.74 ? '#8a7448' : '#1d1812';
+        if (t < 0 || t > n) return look.gaster(0, 0);
+        return look.gaster(t, t - Math.floor(t));
       }),
     }),
-    [],
+    [look],
   );
   useFrame(() => {
     const a = anim.current;
@@ -531,7 +567,7 @@ export function Mitsubachi({ anim }: { anim: AnimRef }) {
   return (
     <group ref={body} position={[0, 0.015, 0]}>
       {/* 頭：前から 見ると 三角、大きな 目が 横に */}
-      <Part geometry={GEO.sphere()} color="#1e1913" surface={fur} position={[0, 0.055, 0.105]} scale={[0.032, 0.03, 0.02]} castShadow />
+      <Part geometry={GEO.sphere()} color={look.head} surface={fur} position={[0, 0.055, 0.105]} scale={[0.032, 0.03, 0.02]} castShadow={shadows} />
       {[1, -1].map((s) => (
         <group key={s}>
           <CompoundEye position={[s * 0.025, 0.06, 0.106]} size={[0.01, 0.024, 0.015]} color="#2a2018" />
@@ -539,14 +575,14 @@ export function Mitsubachi({ anim }: { anim: AnimRef }) {
         </group>
       ))}
       {/* むね：ふさふさの 毛 */}
-      <Part geometry={bodyGeo('beeThorax', [[0.0, 0.012, 0.016, -0.012], [0.018, 0.033, 0.04, -0.03], [0.05, 0.036, 0.044, -0.034], [0.078, 0.03, 0.038, -0.028], [0.09, 0.016, 0.022, -0.014]], { nt: 2.2 })} color="#3a3024" surface={fur} position={[0, 0.05, 0]} castShadow />
-      <M color="#2a2018" surface={fur} position={[0, 0.048, -0.006]} scale={[0.009, 0.009, 0.01]} />
+      <Part geometry={bodyGeo('beeThorax', [[0.0, 0.012, 0.016, -0.012], [0.018, 0.033, 0.04, -0.03], [0.05, 0.036, 0.044, -0.034], [0.078, 0.03, 0.038, -0.028], [0.09, 0.016, 0.022, -0.014]], { nt: 2.2 })} color={look.thorax} surface={fur} position={[0, 0.05, 0]} castShadow={shadows} />
+      <M color={look.leg} surface={fur} position={[0, 0.048, -0.006]} scale={[0.009, 0.009, 0.01]} />
       <group ref={gaster} position={[0, 0.046, 0]}>
         <Part
           geometry={bodyGeo('beeGaster', [[BEE_GASTER[0], 0, 0.004, -0.004], [-0.19, 0.016, 0.016, -0.016], [-0.15, 0.036, 0.034, -0.032], [-0.08, 0.042, 0.04, -0.038], [-0.035, 0.034, 0.034, -0.03], [BEE_GASTER[1], 0.014, 0.014, -0.012]], { segs: BEE_SEGS, rings: 50 })}
           color="#ffffff"
           surface={band}
-          castShadow
+          castShadow={shadows}
         />
       </group>
       {[1, -1].map((s) => (
@@ -557,14 +593,85 @@ export function Mitsubachi({ anim }: { anim: AnimRef }) {
       ))}
       {[0, 1, 2].map((p) =>
         [1, -1].map((s) => (
-          <Leg key={`${p}${s}`} position={[s * 0.022, 0.03, 0.07 - p * 0.025]} side={s as 1 | -1} pair={p} spec={BEE_LEG} color="#2a2018" anim={anim} spread={0.35} />
+          <Leg key={`${p}${s}`} position={[s * 0.022, 0.03, 0.07 - p * 0.025]} side={s as 1 | -1} pair={p} spec={BEE_LEG} color={look.leg} anim={anim} spread={0.35} />
         )),
       )}
       {/* 後ろあしの 花粉の だんご（花粉かご） */}
-      {[1, -1].map((s) => (
-        <M key={s} color="#e0a030" surface={{ roughness: 0.9 }} position={[s * 0.052, 0.034, -0.02]} scale={[0.01, 0.012, 0.015]} />
-      ))}
+      {look.pollen
+        ? [1, -1].map((s) => <M key={s} color="#e0a030" surface={{ roughness: 0.9 }} position={[s * 0.052, 0.034, -0.02]} scale={[0.01, 0.012, 0.015]} />)
+        : null}
     </group>
+  );
+}
+
+/** 黒っぽい からだに うすい 黄土色の 毛の 帯。後ろあしに 花粉の だんご */
+export function Mitsubachi({ anim }: { anim: AnimRef }) {
+  return <HoneyBee anim={anim} look={JAPANESE_BEE} />;
+}
+
+/* ───────────── アフリカナイズドミツバチ（キラービー。docs/visitors-research-10.md） ───────────── */
+
+/** 群れの 1 ぴきずつの 飛びかた（半径・高さ・速さ・回る 向き） */
+const SWARM = [
+  { r: 0.25, y: 0.02, w: 1.1, dir: 1 },
+  { r: 0.18, y: 0.15, w: 1.35, dir: -1 },
+  { r: 0.29, y: -0.09, w: 0.9, dir: 1 },
+  { r: 0.14, y: -0.02, w: 1.6, dir: -1 },
+  { r: 0.22, y: 0.24, w: 1.2, dir: 1 },
+] as const;
+
+/** 群れの 中の 1 ぴき：まん中の まわりを ぶんぶん 飛びまわる。spray（タップ）で はやく、あらく なる */
+function SwarmBee({ i, anim }: { i: number; anim: AnimRef }) {
+  const ref = useRef<THREE.Group>(null);
+  const own = useRef<CreatureAnim>({ ...newAnim(), t: i * 1.3, flap: 1 });
+  const st = useRef({ th: (i / SWARM.length) * Math.PI * 2 });
+  const p = SWARM[i]!;
+  const at = (th: number, t: number, agit: number): [number, number, number] => {
+    const r = p.r * (1 + agit * 0.2) + Math.sin(t * 2.3 + i) * 0.03;
+    return [Math.cos(th) * r, p.y + Math.sin(t * 1.7 + i * 2) * (0.05 + agit * 0.06), Math.sin(th) * r * 0.75];
+  };
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.1);
+    const a = own.current;
+    const parent = anim.current;
+    a.t += dt;
+    a.flap = 1;
+    a.startle = parent.startle;
+    const agit = parent.spray;
+    const s = st.current;
+    // おこると はやく、ときどき ジグザグに 向きを かえる
+    s.th += dt * p.w * p.dir * (1 + agit * 2.2) * (1 + Math.sin(a.t * 3 + i) * 0.25 * agit);
+    const g = ref.current;
+    if (!g) return;
+    const [x, y, z] = at(s.th, a.t, agit);
+    const [nx, , nz] = at(s.th + 0.05 * p.dir, a.t, agit);
+    g.position.set(x, y, z);
+    g.rotation.y = Math.atan2(nx - x, nz - z);
+    // 曲がる 向きへ すこし かたむく
+    g.rotation.z = -p.dir * 0.25;
+  });
+  const [x0, y0, z0] = at(st.current.th, own.current.t, 0);
+  return (
+    <group ref={ref} position={[x0, y0, z0]}>
+      <HoneyBee anim={own} look={AFRICANIZED_BEE} shadows={false} />
+    </group>
+  );
+}
+
+/**
+ * あめ色の からだに 黒っぽい 帯の ミツバチが 5 ひきの 小さな 群れで 来る。
+ * ずかん・クイズの 標本と アリの すの 通りすがり（SoloContext）では 1 ぴきだけを 大きく 見せる。
+ */
+export function Afurikamitsubachi({ anim }: { anim: AnimRef }) {
+  const solo = useContext(SoloContext);
+  if (solo) return <HoneyBee anim={anim} look={AFRICANIZED_BEE} />;
+  return (
+    // 5 ひきぶんの 部品が 多いので、あしの 先は 省く
+    <LiteContext.Provider value={true}>
+      {SWARM.map((_, i) => (
+        <SwarmBee key={i} i={i} anim={anim} />
+      ))}
+    </LiteContext.Provider>
   );
 }
 

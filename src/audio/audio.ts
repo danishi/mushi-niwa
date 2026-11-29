@@ -29,6 +29,7 @@ export type SfxName =
   | 'shutter'
   | 'correct'
   | 'clack'
+  | 'buzz'
   | 'drip'
   | 'taiko'
   | 'clash'
@@ -256,6 +257,14 @@ class AudioEngine {
           this.tone(1900, t + i * 0.09, 0.02, { type: 'square', gain: 0.05 });
         }
         break;
+      case 'buzz': {
+        // ミツバチの 群れの「ブーン」：はおとの うなりが ふくらんで、高く なって しぼむ（おこった あいず）
+        const w = 1.3;
+        [0, 7, 13].forEach((d, i) => this.tone(230 + d, t + i * 0.03, w, { type: 'sawtooth', gain: 0.05, attack: 0.25, slideTo: 300 + d }));
+        this.tone(460, t, w, { type: 'triangle', gain: 0.03, attack: 0.3, slideTo: 600 });
+        this.noiseBurst(t, w, { type: 'bandpass', freq: 500, freqTo: 800, q: 2, gain: 0.08 });
+        break;
+      }
       case 'taiko':
         // むしずもうの 太鼓「どん」
         this.tone(120, t, 0.45, { type: 'sine', gain: 0.6, slideTo: 52 });

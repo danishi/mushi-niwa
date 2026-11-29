@@ -10,7 +10,7 @@ import { Antenna, CompoundEye, JumpLeg, Leg, LiteContext, Part, type AntennaKind
 import { Ashidakagumo, Herakuresu, Kabakikomachigumo, Kurodokushibogumo, Ooenmahanmyou, Ruburon, Tarantula } from './exotics';
 import { GiantCentipede } from './predators';
 import { Dangomushi, Mimizu } from './soil';
-import { Amagaeru, Kirigirisu, Konohamushi, Mitsubachi, Tamamushi } from './familiar';
+import { Afurikamitsubachi, Amagaeru, Kirigirisu, Konohamushi, Mitsubachi, Tamamushi } from './familiar';
 import { MiyamaKuwagata } from './kuwagata';
 
 /**
@@ -1508,5 +1508,6 @@ export const VISITOR_MODELS = {
   miyamakuwagata: MiyamaKuwagata,
   minminzemi: Minminzemi,
   mitsubachi: Mitsubachi,
+  afurikamitsubachi: Afurikamitsubachi,
   kirigirisu: Kirigirisu,
 } as const;

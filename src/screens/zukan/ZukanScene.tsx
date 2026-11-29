@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { audio } from '../../audio/audio';
 import { newAnim } from '../../creatures/anim';
 import { GestureRunner, type Gesture } from '../../creatures/gestures';
+import { SoloContext } from '../../creatures/parts';
 import { gesturesOf, modelFor } from '../../creatures/registry';
 import { VISITOR_MODELS } from '../../creatures/visitors';
 import { SPECIES } from '../../data/species';
@@ -192,7 +193,9 @@ export function GuestSpecimen({ id }: { id: VisitorId }) {
     >
       <group ref={fit}>
         <group ref={inner}>
-          <Model key={id} anim={anim} />
+          <SoloContext.Provider value={true}>
+            <Model key={id} anim={anim} />
+          </SoloContext.Provider>
         </group>
       </group>
     </group>
