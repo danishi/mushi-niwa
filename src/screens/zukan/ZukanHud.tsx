@@ -144,7 +144,12 @@ function GuestList() {
 /** おきゃくさんの くわしい ページ：3D は 台の 上（ZukanScene）、説明は むしと 同じ パネル */
 function GuestDetail({ id }: { id: VisitorId }) {
   const setGuest = useUi((s) => s.setZukanGuest);
+  const larvaOn = useUi((s) => s.zukanGuestLarva);
+  const setLarva = useUi((s) => s.setZukanGuestLarva);
   const v = VISITORS[id];
+  // ガは おとなと 幼虫を 切りかえて 見られる（幼虫は にわには 来ないので ずかんでだけ）
+  const larva = larvaOn && !!v.larvaFacts;
+  const facts = larva ? v.larvaFacts! : v.facts;
   return (
     <div className="hud" data-testid="guest-detail">
       <div className="hud-row top">
@@ -154,6 +159,29 @@ function GuestDetail({ id }: { id: VisitorId }) {
       </div>
       <div className="hud-spacer" />
       <DetailSheet key={`guest-${id}`}>
+        {v.larvaFacts ? (
+          <div className="stage-tabs">
+            {(
+              [
+                [false, 'おとな', 'adult'],
+                [true, '{幼虫|ようちゅう}', 'larva'],
+              ] as const
+            ).map(([on, label, tid]) => (
+              <button
+                key={tid}
+                className={`part-chip${larva === on ? ' on' : ''}`}
+                data-testid={`guest-stage-${tid}`}
+                onClick={() => {
+                  audio.play('tap');
+                  speak(label);
+                  setLarva(on);
+                }}
+              >
+                <Ruby text={label} />
+              </button>
+            ))}
+          </div>
+        ) : null}
         <p className="sci">
           <i>{v.scientific}</i>
         </p>
@@ -168,8 +196,8 @@ function GuestDetail({ id }: { id: VisitorId }) {
           </p>
         ) : null}
         <h3>まめちしき</h3>
-        <ul className="facts">
-          {v.facts.map((f) => (
+        <ul className="facts" data-testid="guest-facts">
+          {facts.map((f) => (
             <li key={f}>
               <SpeakBtn text={f} />
               <span>

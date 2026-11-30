@@ -328,7 +328,8 @@ function abroadQuestion(rand: Rand): Question | null {
  * ほかの 選択肢は 日本に いる 危なく ない 子だけ（おどかす 子 `warn`・外国の 子は 入れない）。
  */
 function safetyQuestion(rand: Rand): Question | null {
-  const right = VISITOR_ORDER.filter((id) => VISITORS[id].safety);
+  // 幼虫だけが 危ない 子（イラガ）は おとなの 絵なので、正解にも まちがいの 選択肢にも 出さない
+  const right = VISITOR_ORDER.filter((id) => VISITORS[id].safety === true);
   const wrong = VISITOR_ORDER.filter((id) => {
     const v = VISITORS[id];
     return !v.safety && v.react !== 'warn' && !v.abroad;

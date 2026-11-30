@@ -1,17 +1,19 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type ReactElement } from 'react';
 import * as THREE from 'three';
+import type { VisitorId } from '../data/visitors';
 import { GEO, mat, sharedGeo, SURF, type MatOpts } from '../three/materials';
 import { grainBump, monshiroWing, veinWing, paint, ringPaint, striaeNormal } from '../three/textures';
 import { newAnim, type CreatureAnim } from './anim';
 import { M, useBodyMotion } from './common';
 import { mergedGeo, shapeGeo, shapedTube, shellGeo as loftShell, taperedTube, abdomenY, abdomenZ, bodyGeo, saddleGeo, shieldGeo, elytronHalf, spiderAbdomen, spiderLeg } from './geom';
 import { Antenna, CompoundEye, JumpLeg, Leg, LiteContext, Part, type AntennaKind, type JumpLegSpec, type LegSpec } from './parts';
-import { Ashidakagumo, Herakuresu, Kabakikomachigumo, Kurodokushibogumo, Ooenmahanmyou, Ruburon, Tarantula } from './exotics';
+import { Ashidakagumo, Gohonzuno, Herakuresu, Kabakikomachigumo, Kurodokushibogumo, Ooenmahanmyou, Ruburon, Tarantula } from './exotics';
 import { GiantCentipede } from './predators';
 import { Dangomushi, Mimizu } from './soil';
 import { Afurikamitsubachi, Amagaeru, Kirigirisu, Konohamushi, Mitsubachi, Tamamushi } from './familiar';
 import { MiyamaKuwagata } from './kuwagata';
+import { Iraga, IragaLarva, Oosukashiba, OosukashibaLarva, Yonagunisan, YonagunisanLarva } from './moths';
 
 /**
  * にわに ときどき 来る「おきゃくさん」。育てる 虫より 軽い つくりにして、
@@ -1509,5 +1511,16 @@ export const VISITOR_MODELS = {
   minminzemi: Minminzemi,
   mitsubachi: Mitsubachi,
   afurikamitsubachi: Afurikamitsubachi,
+  gohonzuno: Gohonzuno,
+  oosukashiba: Oosukashiba,
+  yonagunisan: Yonagunisan,
+  iraga: Iraga,
   kirigirisu: Kirigirisu,
 } as const;
+
+/** ガの 幼虫（ずかんでだけ 見られる。にわには おとなだけが 来る） */
+export const VISITOR_LARVAE: Partial<Record<VisitorId, (p: { anim: AnimRef }) => ReactElement>> = {
+  oosukashiba: OosukashibaLarva,
+  yonagunisan: YonagunisanLarva,
+  iraga: IragaLarva,
+};

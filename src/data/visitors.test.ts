@@ -119,4 +119,21 @@ describe('garden visitors', () => {
     expect(visitorsAt(false)).toContain('afurikamitsubachi');
     expect(visitorsAt(true)).not.toContain('afurikamitsubachi');
   });
+  it('adds the five-horned beetle and three moths whose caterpillars live only in the zukan', () => {
+    // ゴホンヅノカブトは おとなしいので 飛びさるだけ。日本には いない
+    expect(VISITORS.gohonzuno).toMatchObject({ where: 'post', react: 'fly', flier: true, time: 'night' });
+    expect(VISITORS.gohonzuno.abroad).toBeTruthy();
+    // オオスカシバは 昼に ホバリング、ヨナグニサンと イラガは 夜
+    expect(VISITORS.oosukashiba).toMatchObject({ where: 'air', time: 'day' });
+    expect(VISITORS.yonagunisan).toMatchObject({ where: 'post', react: 'stay', time: 'night' });
+    expect(VISITORS.yonagunisan.abroad).toBeUndefined();
+    expect(VISITORS.yonagunisan.caution).toMatch(/天然記念物/);
+    // ガは 幼虫の 豆知識も ある
+    for (const id of ['oosukashiba', 'yonagunisan', 'iraga'] as const) expect(VISITORS[id].larvaFacts?.length).toBeGreaterThan(0);
+    // イラガは 幼虫だけが 危ない：見つけた ときは まず「さわらないで」、おとなに 毒は ない
+    expect(VISITORS.iraga.safety).toBe('larva');
+    expect(discoveryFact(VISITORS.iraga)).toMatch(/さわらないで/);
+    expect(VISITORS.iraga.larvaFacts![0]).toMatch(/さわらないで/);
+    expect(VISITORS.iraga.facts.join('')).toMatch(/おとなには どくは ない/);
+  });
 });

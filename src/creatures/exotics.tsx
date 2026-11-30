@@ -10,6 +10,7 @@ import { Antenna, CompoundEye, Leg, Part, type LegSpec } from './parts';
 
 /**
  * にわの おきゃくさん（その 6。docs/visitors-research-6.md）：大きな クモ 4 種・ヘラクレスオオカブト・オオエンマハンミョウ。
+ * ゴホンヅノカブトは docs/visitors-research-11.md。
  * anim.spray: タップされた ときの いかく（クモは 前あしを 上げる・毛を けりとばす・きばを ひらく、甲虫は 角や 大あご）。
  */
 type AnimRef = { current: CreatureAnim };
@@ -695,6 +696,155 @@ export function Herakuresu({ anim }: { anim: AnimRef }) {
       <Leg position={[-0.15, 0.11, 0.0]} side={-1} pair={1} spec={HERC_MID} color="#120d0b" anim={anim} part="legs" />
       <Leg position={[0.15, 0.11, -0.17]} side={1} pair={2} spec={HERC_HIND} color="#120d0b" anim={anim} part="legs" />
       <Leg position={[-0.15, 0.11, -0.17]} side={-1} pair={2} spec={HERC_HIND} color="#120d0b" anim={anim} part="legs" />
+    </group>
+  );
+}
+
+/* ───────────── ゴホンヅノカブト（オス。docs/visitors-research-11.md） ───────────── */
+
+/** 胸の 4 本の 角（前胸の 座標）：前の 両はしの 長い 2 本と、まん中の みじかい 2 本。どれも 前へ のびて 上へ そる */
+const gohonPronotalHornsGeo = () =>
+  mergedGeo('gohonPronotalHorns', () => {
+    const parts: THREE.BufferGeometry[] = [];
+    for (const s of [1, -1]) {
+      parts.push(
+        shapedTube(
+          mirrorX([[0.15, 0.3, 0.17], [0.18, 0.37, 0.27], [0.19, 0.44, 0.37], [0.17, 0.52, 0.44], [0.13, 0.58, 0.46]], s),
+          (t) => {
+            const w = THREE.MathUtils.lerp(0.04, 0.012, THREE.MathUtils.smoothstep(t, 0, 1));
+            return [w, w];
+          },
+          20,
+          9,
+        ),
+      );
+      parts.push(
+        shapedTube(
+          mirrorX([[0.05, 0.37, 0.17], [0.056, 0.44, 0.24], [0.052, 0.5, 0.28]], s),
+          (t) => {
+            const w = THREE.MathUtils.lerp(0.03, 0.01, t);
+            return [w, w];
+          },
+          10,
+          8,
+        ),
+      );
+    }
+    return parts;
+  });
+
+/** 頭の 角（頭の 座標）：細く 長く、上へ のびて 先が 後ろへ そる */
+const gohonCephalicHornGeo = () =>
+  sharedGeo('gohonCephalicHorn', () =>
+    shapedTube(
+      [[0, 0.0, 0.06], [0, 0.1, 0.15], [0, 0.27, 0.2], [0, 0.45, 0.17], [0, 0.58, 0.08], [0, 0.64, -0.02]],
+      (t) => {
+        const w = THREE.MathUtils.lerp(0.05, 0.012, THREE.MathUtils.smoothstep(t, 0, 1));
+        return [w, w * 1.1];
+      },
+      30,
+      10,
+    ),
+  );
+
+const GOHON_FRONT: LegSpec = { femur: 0.24, tibia: 0.26, tarsus: 0.34, thick: 0.026, tarsi: 5, teeth: 3 };
+const GOHON_MID: LegSpec = { femur: 0.22, tibia: 0.22, tarsus: 0.28, thick: 0.024, tarsi: 5, teeth: 2 };
+const GOHON_HIND: LegSpec = { femur: 0.24, tibia: 0.24, tarsus: 0.3, thick: 0.026, tarsi: 5, teeth: 2 };
+
+/**
+ * 黒い つやの ある 前胸・頭と、クリーム色の つやの ある 前ばね。胸に 4 本・頭に 1 本の 角（シカの 角の よう）。
+ * からだは ヘラクレスオオカブトと 同じ 部品を みじかく して 使う。
+ * flap: 前ばねを ひらき、後ろばねで はばたく。spray: 頭の 角を ふりあげる。
+ */
+export function Gohonzuno({ anim }: { anim: AnimRef }) {
+  const body = useBodyMotion(anim, 0.6);
+  const headRef = useRef<THREE.Group>(null);
+  const elytra = useRef<THREE.Group>(null);
+  const wings = useRef<THREE.Group>(null);
+  const shell = useMemo<MatOpts>(
+    () => ({
+      roughness: 0.25,
+      clearcoat: 1,
+      clearcoatRoughness: 0.1,
+      normalMap: punctureNormal(4, 1),
+      normalScale: 0.15,
+      map: paint('gohonElytra', 128, (g, s) => {
+        // 生きて いる ときの クリーム色（標本に すると 茶色く なる）。合わせ目と ふちは すこし こい
+        const grd = g.createLinearGradient(0, 0, s, 0);
+        grd.addColorStop(0, '#a88a54');
+        grd.addColorStop(0.1, '#ccb47a');
+        grd.addColorStop(0.6, '#d8c48c');
+        grd.addColorStop(0.92, '#d2bc84');
+        grd.addColorStop(1, '#a88a54');
+        g.fillStyle = grd;
+        g.fillRect(0, 0, s, s);
+      }),
+    }),
+    [],
+  );
+  const black = useMemo(() => SURF.chitin(1), []);
+  const under = useMemo(() => SURF.matteChitin(), []);
+  const wingMat = useMemo(() => mat('#ffffff', { map: veinWing('#a8743a', '#4a2c12', 0.7), opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, roughness: 0.3 }), []);
+  useFrame(() => {
+    const a = anim.current;
+    // いかく：頭の 角を ぐっと ふりあげる（くりかえす）
+    if (headRef.current) {
+      const lift = a.spray * (0.2 + 0.15 * Math.abs(Math.sin(a.t * 5)));
+      headRef.current.rotation.x = 0.04 - lift - a.rear * 0.2 + a.startle * 0.15;
+      headRef.current.rotation.z = a.look * 0.1;
+    }
+    elytra.current?.children.forEach((c, i) => {
+      const s = i === 0 ? 1 : -1;
+      c.rotation.z = s * a.flap * 0.75;
+      c.rotation.x = -a.flap * 0.2;
+    });
+    wings.current?.children.forEach((c, i) => {
+      const s = i === 0 ? 1 : -1;
+      const f = Math.max(0.001, a.flap);
+      c.scale.set(s * f, f, f);
+      c.rotation.z = s * a.flap * (0.15 + Math.sin(a.t * 38) * 0.6);
+    });
+  });
+  return (
+    <group ref={body}>
+      {/* ヘラクレスより ずんぐり（前後を みじかく） */}
+      <group scale={[1, 1, 0.82]}>
+        <M geo={herculesUnderGeo()} color="#120d0b" surface={under} />
+        <group ref={wings} position={[0, 0.33, -0.02]}>
+          {[1, -1].map((s) => (
+            <group key={s} scale={[s, 1, 1]}>
+              <group rotation={[-Math.PI / 2, 0, -0.35]} scale={[0.85, 0.9, 1]}>
+                <mesh geometry={shapeGeo('herculesWing', herculesWing)} material={wingMat} />
+              </group>
+            </group>
+          ))}
+        </group>
+        <group ref={elytra} position={[0, 0.17, 0.04]}>
+          {[1, -1].map((s) => (
+            <group key={s} scale={[s, 1, 1]}>
+              <Part geometry={herculesElytronGeo()} color="#ffffff" surface={shell} position={[0, -0.17, -0.04]} castShadow part="elytra" />
+            </group>
+          ))}
+        </group>
+      </group>
+      <group scale={[1.05, 1, 0.9]}>
+        <Part geometry={herculesPronotumGeo()} color="#0f0c0b" surface={black} castShadow part="chestHorn" />
+        <Part geometry={gohonPronotalHornsGeo()} color="#0f0c0b" surface={black} castShadow part="chestHorn" />
+      </group>
+      <group ref={headRef} position={[0, 0.15, 0.27]}>
+        <M geo={herculesHeadGeo()} color="#0f0c0b" surface={black} />
+        <CompoundEye position={[0.078, -0.01, 0.03]} size={[0.02, 0.026, 0.028]} />
+        <CompoundEye position={[-0.078, -0.01, 0.03]} size={[0.02, 0.026, 0.028]} />
+        <Antenna position={[0.05, -0.035, 0.08]} side={1} length={0.11} thick={0.008} kind="lamellate" color="#2a1a10" anim={anim} rotation={[0, 0.5, 0]} />
+        <Antenna position={[-0.05, -0.035, 0.08]} side={-1} length={0.11} thick={0.008} kind="lamellate" color="#2a1a10" anim={anim} rotation={[0, 0.5, 0]} />
+        <Part geometry={gohonCephalicHornGeo()} color="#0f0c0b" surface={black} castShadow part="horn" />
+      </group>
+      <Leg position={[0.12, 0.12, 0.21]} side={1} pair={0} spec={GOHON_FRONT} color="#120d0b" anim={anim} part="legs" />
+      <Leg position={[-0.12, 0.12, 0.21]} side={-1} pair={0} spec={GOHON_FRONT} color="#120d0b" anim={anim} part="legs" />
+      <Leg position={[0.14, 0.11, 0.0]} side={1} pair={1} spec={GOHON_MID} color="#120d0b" anim={anim} part="legs" />
+      <Leg position={[-0.14, 0.11, 0.0]} side={-1} pair={1} spec={GOHON_MID} color="#120d0b" anim={anim} part="legs" />
+      <Leg position={[0.14, 0.11, -0.15]} side={1} pair={2} spec={GOHON_HIND} color="#120d0b" anim={anim} part="legs" />
+      <Leg position={[-0.14, 0.11, -0.15]} side={-1} pair={2} spec={GOHON_HIND} color="#120d0b" anim={anim} part="legs" />
     </group>
   );
 }

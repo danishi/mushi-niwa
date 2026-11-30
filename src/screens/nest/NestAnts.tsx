@@ -31,7 +31,7 @@ export const MAX_VISIBLE = 14;
 /** くぼみの 中で アリが 歩く 奥行き・地面の 上で 歩く 奥行き */
 export const ANT_Z = -0.07;
 export const SURF_Z = -0.08;
-export const ANT_SCALE = 0.55;
+export const ANT_SCALE = 0.62;
 
 export type Carry = 'none' | 'sugar' | 'bug' | 'soil' | 'trash';
 type Job = 'forage' | 'carryFood' | 'dig' | 'dump' | 'nurse' | 'rest' | 'trash' | 'sleep' | 'guard';

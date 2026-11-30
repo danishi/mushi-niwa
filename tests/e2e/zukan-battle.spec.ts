@@ -95,3 +95,22 @@ test('zukan tells that centipedes are not insects', async ({ page }) => {
   await page.getByTestId('zukan-tobizumukade').tap();
   await expect(page.getByTestId('not-insect')).toContainText('こんちゅうでは なく');
 });
+
+test('zukan shows a moth visitor as an adult and as a caterpillar', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const m = (window as unknown as { __mushi: Hooks & { progress: { getState: () => { foundVisitor: (id: string) => void } } } }).__mushi;
+    m.progress.getState().foundVisitor('oosukashiba');
+    m.ui.getState().go('zukan');
+  });
+  await settled(page);
+  await page.getByTestId('tab-guest').tap();
+  await page.getByTestId('guest-oosukashiba').tap();
+  // おとなの 豆知識 → 幼虫に 切りかえると 幼虫の 豆知識（幼虫は ずかんでだけ 見られる）
+  await expect(page.getByTestId('guest-facts')).toContainText('みつを すう');
+  await page.getByTestId('guest-stage-larva').tap();
+  await expect(page.getByTestId('guest-facts')).toContainText('クチナシ');
+  await expect(page.getByTestId('guest-stage-larva')).toHaveClass(/on/);
+  await page.getByTestId('guest-stage-adult').tap();
+  await expect(page.getByTestId('guest-facts')).toContainText('みつを すう');
+});

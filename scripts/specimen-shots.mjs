@@ -1,5 +1,5 @@
 // ずかんの 標本を 撮って、造形を 見くらべる（開発用。先に `npm run build` と `npx vite preview --port 4173`）。
-//   node scripts/specimen-shots.mjs <outDir> [item,item,...]     item = species | species:stage | guest:id | guests
+//   node scripts/specimen-shots.mjs <outDir> [item,item,...]     item = species | species:stage | guest:id | guest:id:larva | guests
 //   BIG=1 で 大きく（1 コマ 1 ファイル）、既定は 小さく 撮って コンタクトシートに まとめる。ANGLES=n で 1 体あたりの 枚数
 //   種・段階の 一覧は src/data/species と src/data/visitors.ts に 合わせて ここも 足す
 import fs from 'node:fs';
@@ -16,7 +16,9 @@ const SPECIES = {
   kabutomushi: 3, namiageha: 4, suzumushi: 2, nanahoshi: 4, kaiko: 4, miidera: 1, marukubi: 1, ookamakiri: 3, tobizumukade: 2,
   madarasasori: 2, gomadara: 3, ookuwagata: 3, nokogiri: 3, oomurasaki: 4, nanafushi: 3, usubakagerou: 3, gengorou: 3,
 };
-const GUESTS = ['shiokara', 'monshiro', 'tonosama', 'dangomushi', 'aburazemi', 'akiakane', 'kanabun', 'kurooari', 'shouryou', 'hotaru', 'enmakorogi', 'jorougumo', 'katatsumuri', 'oniyanma', 'hakiriari', 'oosuzumebachi', 'guntaiari', 'hiari', 'sashihariari', 'burudogguari', 'seakagokegumo', 'oomukade', 'kurodokushibogumo', 'kabakikomachigumo', 'ruburon', 'tarantula', 'herakuresu', 'ooenmahanmyou', 'mimizu', 'ashidakagumo', 'tamamushi', 'konohamushi', 'amagaeru', 'miyamakuwagata', 'minminzemi', 'mitsubachi', 'afurikamitsubachi', 'kirigirisu'];
+const GUESTS = ['shiokara', 'monshiro', 'tonosama', 'dangomushi', 'aburazemi', 'akiakane', 'kanabun', 'kurooari', 'shouryou', 'hotaru', 'enmakorogi', 'jorougumo', 'katatsumuri', 'oniyanma', 'hakiriari', 'oosuzumebachi', 'guntaiari', 'hiari', 'sashihariari', 'burudogguari', 'seakagokegumo', 'oomukade', 'kurodokushibogumo', 'kabakikomachigumo', 'ruburon', 'tarantula', 'herakuresu', 'ooenmahanmyou', 'mimizu', 'ashidakagumo', 'tamamushi', 'konohamushi', 'amagaeru', 'miyamakuwagata', 'minminzemi', 'mitsubachi', 'afurikamitsubachi', 'kirigirisu', 'gohonzuno', 'oosukashiba', 'yonagunisan', 'iraga'];
+
+const LARVAE = ['oosukashiba', 'yonagunisan', 'iraga'];
 
 const vw = big ? 860 : 560;
 const vh = Math.round((vw * 760) / 560);
@@ -62,6 +64,23 @@ if (guests.length) {
   for (const id of guests) {
     await page.evaluate((id) => window.__mushi.ui.getState().setZukanGuest(id), id);
     await shot(`guest-${id}`);
+  }
+}
+// ガの 幼虫（ずかんでだけ 見られる）：guest:id:larva、または guests で ぜんぶ
+const larvae = LARVAE.filter((id) => !only || only.includes('guests') || only.includes(`guest:${id}:larva`));
+if (larvae.length) {
+  await page.evaluate(() => {
+    const u = window.__mushi.ui.getState();
+    u.setZukan(null);
+    u.setZukanTab('guest');
+  });
+  for (const id of larvae) {
+    await page.evaluate((id) => {
+      const u = window.__mushi.ui.getState();
+      u.setZukanGuest(id);
+      u.setZukanGuestLarva(true);
+    }, id);
+    await shot(`guest-${id}-larva`);
   }
 }
 

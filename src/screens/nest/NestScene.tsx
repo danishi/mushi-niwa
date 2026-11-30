@@ -108,7 +108,9 @@ function Face({ nest }: { nest: Nest }) {
   }, [key, face]);
   const faceMat = face.material;
   const soil = useMemo(() => mat('#ffffff', { map: soilFaceTexture(), roughness: 0.95 }), []);
-  const back = useMemo(() => mat('#6f5a48', { map: soilFaceTexture(), roughness: 1 }), []);
+  // トンネルと へやの かべは 明るい 砂色に して、黒い アリが うもれない ように する（ユーザー指摘：アリが 背景に とけて 見づらい）。
+  // 断面に かくれて 影に なるので、自分で すこし 光る（emissive）
+  const back = useMemo(() => mat('#ecd0a2', { map: soilFaceTexture(), roughness: 1, emissive: '#6a4a2c', emissiveIntensity: 0.7 }), []);
   const dark = useMemo(() => new THREE.MeshBasicMaterial({ map: humusTexture(), transparent: true, depthWrite: false }), []);
   useEffect(() => () => dark.dispose(), [dark]);
   const geos = useMemo(

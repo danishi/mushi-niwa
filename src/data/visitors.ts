@@ -1,6 +1,6 @@
 /**
  * にわに ときどき 来る「おきゃくさん」。育てる ことは できないが、見つけて タップすると ずかんに のる。
- * 事実は docs/visitors-research.md（-2〜-10 も）の 出典つき 調査に もとづく。
+ * 事実は docs/visitors-research.md（-2〜-11 も）の 出典つき 調査に もとづく。
  */
 export type VisitorId =
   | 'shiokara'
@@ -40,6 +40,10 @@ export type VisitorId =
   | 'minminzemi'
   | 'mitsubachi'
   | 'afurikamitsubachi'
+  | 'gohonzuno'
+  | 'oosukashiba'
+  | 'yonagunisan'
+  | 'iraga'
   | 'kirigirisu';
 
 export interface VisitorDef {
@@ -61,9 +65,14 @@ export interface VisitorDef {
   call?: 'cicada' | 'minmin' | 'chirp' | 'gichon' | 'croak';
   /** 豆知識（ルビ記法） */
   facts: string[];
+  /** 幼虫の 豆知識（ガ。幼虫の すがたは ずかんでだけ 見られる。モデルは VISITOR_LARVAE） */
+  larvaFacts?: string[];
   notInsect?: string;
-  /** 豆知識の 1 つめが 安全の 話（見つけた ときは notInsect より 先に 読む） */
-  safety?: boolean;
+  /**
+   * 豆知識の 1 つめが 安全の 話（見つけた ときは notInsect より 先に 読む）。
+   * 'larva' は 幼虫だけが 危ない 子（イラガ）：おとなの 絵では「さわっちゃ いけない」クイズの 正解にも、さわって よい 子にも しない
+   */
+  safety?: true | 'larva';
   /** 日本には すんで いない 子の 説明（ずかんに 出す。ルビ記法） */
   abroad?: string;
   /** 大人向けの 注意（ずかんの「おとなの かたへ」に 出す） */
@@ -1001,6 +1010,136 @@ export const VISITORS: Record<VisitorId, VisitorDef> = {
     ],
   },
 
+  gohonzuno: {
+    id: 'gohonzuno',
+    name: 'ゴホンヅノカブト',
+    kana: 'ごほんづのかぶと',
+    scientific: 'Eupatorus gracilicornis',
+    where: 'post',
+    react: 'fly',
+    flier: true,
+    time: 'night',
+    facts: [
+      'あたまに ながい つのが 1ぽん、むねに 4ほん。あわせて 5ほんの つのが ある カブトムシだよ',
+      'タケの はえて いる もりに すんで、のびはじめた わかい タケから しるを すうよ',
+      'いきて いる ときの まえの はねは クリームいろ。ひょうほんに すると ちゃいろに かわって しまうんだ',
+      'ながい あしで、ほそい タケにも しっかり つかまれるよ。つのは りっぱだけど、おとなしい せいかくなんだ',
+    ],
+    abroad: 'ゴホンヅノカブトは にほんには いないよ。タイや ベトナム、ミャンマーなど、アジアの あたたかい くにの タケの もりに すんで いるんだ',
+    caution:
+      'インド北東部からインドシナ半島（タイ・ミャンマー・ラオス・ベトナムなど）と中国南部の竹林にすむカブトムシで、日本の野外にはいません。成虫はタケの新芽の汁を吸います。外国産のカブトムシ・クワガタは、植物防疫法で輸入が認められた種だけが、外来生物法にもとづく種類名証明書をつけて輸入されています。野外に放すと、在来種のえさやすみかをうばったり、ダニや病気を広げたりするおそれがあるので、飼ったら最後まで飼い、決して外に放さないでください。',
+    color: '#d8c48c',
+    scale: 1.3,
+    sources: [
+      'https://ja.wikipedia.org/wiki/%E3%82%B4%E3%83%9B%E3%83%B3%E3%83%85%E3%83%8E%E3%82%AB%E3%83%96%E3%83%88',
+      'https://en.wikipedia.org/wiki/Eupatorus_gracilicornis',
+      'https://nh.kanagawa-museum.jp/assets/icp/contents/1599810351554/simple/tobira18_1karube.pdf',
+      'https://www.env.go.jp/nature/intro/1law/shiyou/kogane.html',
+      'https://www.maff.go.jp/pps/j/trip/memo/live_insect.html',
+      'https://www.env.go.jp/nature/intro/4document/files/p_kabukuwa2008.pdf',
+    ],
+  },
+
+
+  oosukashiba: {
+    id: 'oosukashiba',
+    name: 'オオスカシバ',
+    kana: 'おおすかしば',
+    scientific: 'Cephonodes hylas',
+    where: 'air',
+    react: 'fly',
+    flier: true,
+    time: 'day',
+    facts: [
+      'はなの まえで ブーンと うかんだまま とまって、ながい くちで みつを すうよ。ひるまに とぶ ガなんだ',
+      'うまれた ときは はねに こなが ついて いるけど、とびはじめると おちて、とうめいな はねに なるんだ',
+      'きみどりの からだに あかと くろの おびが あって、ハチに よく まちがえられるよ。でも ガだから、さす はりは ないんだ',
+    ],
+    larvaFacts: [
+      '{幼虫|ようちゅう}は クチナシの はを たべる みどりいろの イモムシ。おしりに 1ぽん、ちいさな つのが あるよ',
+      'おおきく なった {幼虫|ようちゅう}は じめんに おりて、おちばの なかで さなぎに なって ふゆを こすよ',
+    ],
+    caution:
+      'スズメガ科の昼に飛ぶガで、本州から南西諸島と、アフリカからアジア・オーストラリアの熱帯・亜熱帯に広く分布します。ハチに似ていますが刺しません。幼虫は庭木のクチナシの葉を食べ、数が多いと木が丸坊主になることがありますが、毒の毛やとげはありません。見つけたら手で取りのぞけば十分です。',
+    color: '#a6ad52',
+    scale: 2.4,
+    sources: [
+      'https://kotobank.jp/word/%E3%81%8A%E3%81%8A%E3%81%99%E3%81%8B%E3%81%97%E3%81%B0-3146055',
+      'https://kotobank.jp/word/%E5%A4%A7%E9%80%8F%E7%BF%85%E8%9B%BE-450055',
+      'https://ja.wikipedia.org/wiki/%E3%82%AA%E3%82%AA%E3%82%B9%E3%82%AB%E3%82%B7%E3%83%90',
+      'https://en.wikipedia.org/wiki/Cephonodes_hylas',
+    ],
+  },
+
+
+  yonagunisan: {
+    id: 'yonagunisan',
+    name: 'ヨナグニサン',
+    kana: 'よなぐにさん',
+    scientific: 'Attacus atlas',
+    where: 'post',
+    react: 'stay',
+    flier: true,
+    time: 'night',
+    facts: [
+      'にほんで いちばん おおきな ガだよ。はねを ひろげると、おとなの てのひらより ずっと おおきいんだ',
+      'まえの はねの さきは くるんと まがって、ヘビの あたまの ような かたちと もようを して いるよ',
+      'おとなに なると くちが なくて、なにも たべないよ。{幼虫|ようちゅう}の ときに たくわえた えいようで いきるんだ',
+      'いしがきじま・いりおもてじま・よなぐにじまの もりに すむ、{天然記念物|てんねんきねんぶつ}だよ。みつけても つかまえないで、そっと みてね',
+    ],
+    larvaFacts: [
+      '{幼虫|ようちゅう}は うすい みどりいろで、しろい こなを まぶした ような からだに、とげの ような でっぱりが ならぶよ。アカギなどの はを たべるんだ',
+    ],
+    caution:
+      '八重山諸島（石垣島・西表島・与那国島）にすむ日本最大のガで、はねの面積は世界でも最大級です。沖縄県の天然記念物に指定されていて、許可なく捕まえたり持ち帰ったりすることはできません。環境省のレッドリストでは準絶滅危惧に選ばれています。成虫は口がはたらかず何も食べないため、1週間ほどしか生きません。見つけても捕まえずに、そっと観察してください。与那国町の「アヤミハビル館」では、県の許可を得て保護増殖と展示が行われています。',
+    color: '#8a3a1c',
+    // はねの 大きさは おきゃくさんで いちばん。棚の ケースを かくしすぎない 大きさ
+    scale: 1.8,
+    sources: [
+      'https://kotobank.jp/word/%E4%B8%8E%E9%82%A3%E5%9B%BD%E8%9A%95-654686',
+      'https://ja.wikipedia.org/wiki/%E3%83%A8%E3%83%8A%E3%82%B0%E3%83%8B%E3%82%B5%E3%83%B3',
+      'https://animaldiversity.org/accounts/Attacus_atlas/',
+      'https://www.nhm.ac.uk/discover/spotlight-the-atlas-moth.html',
+      'https://ryukyushimpo.jp/region/entry-3029261.html',
+      'https://www.pref.okinawa.jp/bunkakoryu/bunkageijutsu/1009556/1039231.html',
+    ],
+  },
+
+
+  iraga: {
+    id: 'iraga',
+    name: 'イラガ',
+    kana: 'いらが',
+    scientific: 'Monema flavescens',
+    where: 'post',
+    react: 'fly',
+    flier: true,
+    time: 'night',
+    facts: [
+      'イラガの {幼虫|ようちゅう}は、せなかの とげに どくが あるよ。カキや サクラの はで みつけても、さわらないで おとなに しらせてね',
+      'おとなの イラガは きいろと ちゃいろの ちいさな ガ。よるに とんで、あかりに あつまるよ。おとなには どくは ないんだ',
+      'ふゆの {木|き}の えだに、しろと ちゃいろの しまもようの かたい まゆが つくよ。「すずめの しょうべんたご」と よばれるんだ',
+    ],
+    larvaFacts: [
+      'イラガの {幼虫|ようちゅう}は、せなかの とげに どくが あるよ。カキや サクラの はで みつけても、さわらないで おとなに しらせてね',
+      '{幼虫|ようちゅう}は きみどりいろで、せなかに むらさきがかった ちゃいろの もようが あるよ。さわると でんきが はしった ように いたいので「デンキムシ」とも よばれるんだ',
+    ],
+    safety: 'larva',
+    caution:
+      'イラガの幼虫は夏から秋に、カキ・サクラ・ウメ・ケヤキなどの葉の裏にいて、背中のとげに毒があります。触れると電気が走ったような鋭い痛みが出て、赤く腫れることがあります（死んだ幼虫でも刺されます）。刺されたら、こすらずに粘着テープを何度か貼ってはがし、残ったとげを取り除いてから流水でよく洗い流してください。痛みやかゆみには抗ヒスタミン剤やステロイドの塗り薬が使われます。症状が強いとき、腫れが広がるとき、目に入ったときは医療機関を受診してください。成虫には毒はありません。冬に枝につく白い卵形の繭を取り除くと、翌年の発生を減らせます。',
+    color: '#e2b640',
+    scale: 2.2,
+    sources: [
+      'https://www.city.nagoya.jp/kenkofukushi/eisei/1015269/1034848/1015298/1034489/1034407/1015306.html',
+      'https://www.pref.kanagawa.jp/sys/eiken/008_topics/files/topics_040311_02.htm',
+      'https://www.pref.shimane.lg.jp/industry/norin/gijutsu/nougyo_tech/byougaityuu/byougaityuu-index/kaki/ka157.html',
+      'https://www.city.kawasaki.jp/350/cmsfiles/contents/0000006/6005/iraga.pdf',
+      'https://kotobank.jp/word/%E5%88%BA%E8%9B%BE-436292',
+      'https://ja.wikipedia.org/wiki/%E3%82%A4%E3%83%A9%E3%82%AC',
+    ],
+  },
+
+
   kirigirisu: {
     id: 'kirigirisu',
     name: 'キリギリス',
@@ -1033,6 +1172,9 @@ export const VISITORS: Record<VisitorId, VisitorDef> = {
 
 export const VISITOR_ORDER: VisitorId[] = [
   'monshiro',
+  'oosukashiba',
+  'yonagunisan',
+  'iraga',
   'shiokara',
   'akiakane',
   'oniyanma',
@@ -1045,6 +1187,7 @@ export const VISITOR_ORDER: VisitorId[] = [
   'tamamushi',
   'miyamakuwagata',
   'herakuresu',
+  'gohonzuno',
   'ooenmahanmyou',
   'mitsubachi',
   'afurikamitsubachi',

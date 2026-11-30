@@ -52,6 +52,8 @@ const CRAWLERS = new Set<VisitorId>(['katatsumuri', 'mimizu']);
 const SITTERS = new Set<VisitorId>(['amagaeru']);
 /** いる 間 ずっと 風に ゆれる 葉の まねを する 子（コノハムシ） */
 const SWAYERS = new Set<VisitorId>(['konohamushi']);
+/** さわると はねを ゆっくり うごかして もようを 見せる 子（ヨナグニサン） */
+const WING_SHOWERS = new Set<VisitorId>(['yonagunisan']);
 /** 何びきかの 群れで 来る 子（当たり判定を 大きく する） */
 const SWARMS = new Set<VisitorId>(['afurikamitsubachi']);
 /** 鳴く 間隔（秒） */
@@ -172,6 +174,8 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
         }
       } else if ((def.react === 'curl' || def.react === 'stay') && s.phase === 'react') {
         if (def.react === 'curl') a.spray = Math.min(1, a.spray + dt * 4);
+        // ヨナグニサンは はねを ゆっくり うごかして もようを 見せる
+        if (WING_SHOWERS.has(id)) a.spray = s.t < 2.4 ? 1 : Math.max(0, a.spray - dt * 2);
         if (s.t > 3.2) {
           s.phase = 'leave';
           s.t = 0;

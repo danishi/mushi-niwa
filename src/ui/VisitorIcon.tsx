@@ -524,6 +524,50 @@ const DRAW: Record<VisitorId, ReactElement> = {
       ))}
     </g>
   ),
+  gohonzuno: (
+    <g>
+      {/* あめ色の 前ばね、黒い 胸と 頭、胸に 4 本・頭に 1 本の 角 */}
+      <path d="M30 52 Q28 92 50 96 Q72 92 70 52 Z" fill="#c08a38" {...S} />
+      <path d="M50 52 V95" {...S} strokeWidth={2} />
+      <path d="M28 52 Q30 38 50 36 Q70 38 72 52 Z" fill="#1a1412" {...S} />
+      <path d="M32 40 Q24 26 28 12 M68 40 Q76 26 72 12 M44 38 Q42 30 44 24 M56 38 Q58 30 56 24" fill="none" stroke="#1a1412" strokeWidth={5} strokeLinecap="round" />
+      <ellipse cx="50" cy="34" rx="8" ry="6" fill="#1a1412" {...S} strokeWidth={2.5} />
+      <path d="M50 32 Q48 16 56 6 Q60 4 58 10" fill="none" stroke="#1a1412" strokeWidth={5} strokeLinecap="round" />
+    </g>
+  ),
+  oosukashiba: (
+    <g>
+      {/* すきとおった はね、黄みどりの 胸、赤茶の 帯 */}
+      <path d="M48 40 C34 26 12 24 8 32 C14 42 34 46 48 46 Z M52 40 C66 26 88 24 92 32 C86 42 66 46 52 46 Z" fill="#eef4f2" fillOpacity={0.6} {...S} strokeWidth={2.5} />
+      <path d="M48 48 C36 50 24 58 26 64 C34 66 44 58 48 54 Z M52 48 C64 50 76 58 74 64 C66 66 56 58 52 54 Z" fill="#eef4f2" fillOpacity={0.6} {...S} strokeWidth={2.5} />
+      <ellipse cx="50" cy="60" rx="11" ry="24" fill="#a6ad52" {...S} />
+      <path d="M40 66 Q50 69 60 66 L58 74 Q50 77 42 74 Z" fill="#7a2e1c" />
+      <path d="M44 80 Q50 92 56 80" fill="#1c1712" {...S} strokeWidth={2.5} />
+      <ellipse cx="50" cy="32" rx="10" ry="9" fill="#8a9446" {...S} />
+      <path d="M50 26 Q50 14 46 6" fill="none" stroke="#3a2e1e" strokeWidth={2.5} strokeLinecap="round" />
+    </g>
+  ),
+  yonagunisan: (
+    <g>
+      {/* 赤茶の 大きな はね、三角の まど、先の ヘビの 頭 */}
+      <path d="M48 44 C30 30 10 20 4 24 C2 32 6 40 12 44 C22 58 38 56 48 52 Z M52 44 C70 30 90 20 96 24 C98 32 94 40 88 44 C78 58 62 56 52 52 Z" fill="#8a3a1c" {...S} />
+      <path d="M48 54 C36 60 24 72 30 84 C40 90 46 74 48 62 Z M52 54 C64 60 76 72 70 84 C60 90 54 74 52 62 Z" fill="#7a3218" {...S} />
+      <path d="M28 40 L34 34 L36 44 Z M72 40 L66 34 L64 44 Z M36 66 L40 62 L42 70 Z M64 66 L60 62 L58 70 Z" fill="#f4ece0" />
+      <ellipse cx="8" cy="28" rx="5" ry="4" fill="#d8a848" />
+      <ellipse cx="92" cy="28" rx="5" ry="4" fill="#d8a848" />
+      <ellipse cx="50" cy="56" rx="5" ry="16" fill="#8a3e20" {...S} strokeWidth={2.5} />
+    </g>
+  ),
+  iraga: (
+    <g>
+      {/* 屋根の ように たたんだ 黄色と 茶色の はね */}
+      <path d="M50 30 L22 82 Q36 90 50 84 Z" fill="#e2b640" {...S} />
+      <path d="M50 30 L78 82 Q64 90 50 84 Z" fill="#e2b640" {...S} />
+      <path d="M34 60 L22 82 Q36 90 50 84 L44 64 Z M66 60 L78 82 Q64 90 50 84 L56 64 Z" fill="#9a6a34" />
+      <ellipse cx="50" cy="28" rx="10" ry="9" fill="#d8ac50" {...S} />
+      <path d="M45 22 Q38 14 32 14 M55 22 Q62 14 68 14" fill="none" {...S} strokeWidth={2} />
+    </g>
+  ),
   kirigirisu: (
     <g>
       <path d="M42 46 L26 76 L22 96 M58 46 L74 76 L78 96" fill="none" stroke="#7ea442" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />

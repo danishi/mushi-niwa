@@ -41,6 +41,9 @@ export interface UiState {
   /** ずかんで見ている おきゃくさん */
   zukanGuest: VisitorId | null;
   setZukanGuest: (id: VisitorId | null) => void;
+  /** ずかんで おきゃくさんの 幼虫の すがたを 見ている（ガ。幼虫は ずかんでだけ 見られる） */
+  zukanGuestLarva: boolean;
+  setZukanGuestLarva: (larva: boolean) => void;
   /** ずかんの タブ */
   zukanTab: ZukanTab;
   setZukanTab: (t: ZukanTab) => void;
@@ -104,7 +107,9 @@ export const useUi = create<UiState>()((set, get) => ({
   pickingSlot: null,
   zukan: null,
   zukanGuest: null,
-  setZukanGuest: (zukanGuest) => set({ zukanGuest }),
+  setZukanGuest: (zukanGuest) => set({ zukanGuest, zukanGuestLarva: false }),
+  zukanGuestLarva: false,
+  setZukanGuestLarva: (zukanGuestLarva) => set({ zukanGuestLarva }),
   zukanTab: 'mushi',
   setZukanTab: (zukanTab) => set({ zukanTab }),
   discovery: null,
