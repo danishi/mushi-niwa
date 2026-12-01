@@ -2401,6 +2401,15 @@ ruby rt {
   height: 44px;
 }
 
+/* あたらしい す の 確かめ */
+.nest-confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+
 /* 横長の 画面：ひとことは 上の 段の まん中（地面の 上の 入口や えさを かくさない） */
 @media (min-aspect-ratio: 6/5) {
   .nest-hud .nest-bubble {

@@ -82,6 +82,7 @@ export function NestHud() {
   const message = useNestView((s) => s.message);
   const [now, setNow] = useState(Date.now());
   const [fact, setFact] = useState(0);
+  const [asking, setAsking] = useState(false);
   const want = wantOf(nest);
   const season = seasonAt(nest.t);
   const started = nest.phase !== 'empty';
@@ -128,6 +129,7 @@ export function NestHud() {
             <div className="stage-chip nest-chip" data-testid="nest-workers" aria-label={`はたらきアリ ${nest.workers}ひき`}>
               <Icon name="ant" /> {nest.workers}
             </div>
+            <IconButton icon="plus" label="あたらしい す" onPress={() => setAsking(true)} testId="nest-new" />
           </>
         ) : null}
       </div>
@@ -176,6 +178,58 @@ export function NestHud() {
           ))}
         </div>
       ) : null}
+      {asking ? <NewNestConfirm onClose={() => setAsking(false)} /> : null}
+    </div>
+  );
+}
+
+/** いつでも あたらしい すを はじめられる（まちがって 消さない ように はい／いいえを 聞く） */
+function NewNestConfirm({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    speak('いまの すと おわかれして、あたらしい すを つくる？', true);
+  }, []);
+  return (
+    <div className="modal-backdrop" data-testid="nest-new-confirm" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal center">
+        <span className="nest-info-icon">
+          <Icon name="ant" />
+        </span>
+        <h2>あたらしい すを つくる？</h2>
+        <p className="sci">
+          <Ruby text="いまの すの アリたちは もりで くらしつづけるよ。シールは のこるよ" />
+        </p>
+        <div className="nest-confirm-row">
+          <button
+            className="pill-btn"
+            data-testid="nest-new-yes"
+            aria-label="はい"
+            onClick={() => {
+              audio.play('flap');
+              clearSelection();
+              useNest.getState().reset();
+              onClose();
+              // ひとことの 板は ふだんの「ばしょを えらんでね」の まま（長く すると 地面の 上を かくす）。声だけ そえる
+              useNestView.setState({ message: null });
+              speak('あたらしい じょおうアリが やってくるよ。' + WANT_TEXT.site, true);
+            }}
+          >
+            <Icon name="check" />
+            はい
+          </button>
+          <button
+            className="pill-btn ghost"
+            data-testid="nest-new-no"
+            aria-label="いいえ"
+            onClick={() => {
+              audio.play('tap');
+              onClose();
+            }}
+          >
+            <Icon name="close" />
+            いいえ
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

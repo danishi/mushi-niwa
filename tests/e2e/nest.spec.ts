@@ -80,6 +80,23 @@ test('the ant nest can be founded, fed and dug by tapping', async ({ page }) => 
   await expect.poll(async () => (await nest(page)).rooms.length).toBe(2);
   await expect(page.getByTestId('nest-message')).toContainText('へやを ほる');
 
+  // いつでも あたらしい すを はじめられる（いいえ なら そのまま）
+  await page.getByTestId('nest-new').tap();
+  await expect(page.getByTestId('nest-new-confirm')).toBeVisible();
+  await page.getByTestId('nest-new-no').tap();
+  await expect(page.getByTestId('nest-new-confirm')).toHaveCount(0);
+  expect((await nest(page)).phase).not.toBe('empty');
+  await page.getByTestId('nest-new').tap();
+  await page.getByTestId('nest-new-yes').tap();
+  await expect.poll(async () => (await nest(page)).phase).toBe('empty');
+  expect((await nest(page)).rooms).toHaveLength(0);
+  await expect(page.getByTestId('nest-new')).toHaveCount(0);
+  await expect(page.getByTestId('nest-message')).toContainText('じめんの うえ');
+  // もう いちど 巣の 場所を えらべる（はじめの シールの おしらせが 地面の 上に かかって いたら とじる）
+  while (await page.getByTestId('sticker-toast').count()) await page.getByTestId('sticker-toast').tap();
+  await tapWorld(page, [0.6, 0.3, -0.12]);
+  await expect.poll(async () => (await nest(page)).phase).toBe('landing');
+
   await page.getByTestId('nest-back').tap();
   await settled(page);
   await expect(page.getByTestId('garden-hud')).toBeVisible();
