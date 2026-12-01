@@ -13,10 +13,12 @@ import type { CameraShot } from '../../three/CameraRig';
 import { Meadow } from '../../three/Diorama';
 import { emitParticles } from '../../three/Particles';
 import { GEO, mat } from '../../three/materials';
-import { barkTexture, grainBump, signTexture, woodTexture } from '../../three/textures';
+import { barkTexture, grainBump, paint, signTexture, woodTexture } from '../../three/textures';
 import { newAnim } from '../../creatures/anim';
 import { NestAnt } from '../../creatures/kurooari';
 import { SPECIES } from '../../data/species';
+import { useRace } from '../../state/race';
+import { racePools } from '../race/racers';
 import { GardenVisitors } from './Visitors';
 
 const SCALE = 0.34;
@@ -37,16 +39,17 @@ export function slotPosition(slot: number): [number, number, number] {
  * - 横長: 棚の 手前の 低い 所に 小さめに
  * - とても 横長（スマホ 横向き）: 下が せまいので 棚の 左右の あいた 所に
  * 4 つめは アリの すの 土の 山（縦長では まん中の すこし 右の 手前、横長では ボタンの 右）。
+ * 5 つめは むしレースの ゴールの 旗（縦長では 本の 手前の 左下、横長では まん中の 奥、スマホ 横向きでは 本の 右の 手前。まん中下の ボタンとは かさならない）。
  */
 function portalLayout(aspect: number, width: number): { scale: number; at: [number, number, number][] } {
   if (aspect < 1) {
-    return { scale: 1.3, at: [[-0.34 * width, 0, 4.4], [-0.12 * width, 0, 4.4], [0.31 * width, 0, 4.4], [0.07 * width, 0, 4.7]] };
+    return { scale: 1.3, at: [[-0.34 * width, 0, 4.4], [-0.12 * width, 0, 4.4], [0.31 * width, 0, 4.4], [0.07 * width, 0, 4.7], [-0.21 * width, 0, 6.7]] };
   }
   if (aspect > 1.7) {
     const side = width / 2;
-    return { scale: 1.05, at: [[-side - 0.35, 0, 1.7], [-side - 0.7, 0, 0.4], [side + 0.5, 0, 1.2], [side - 0.3, 0, 2.15]] };
+    return { scale: 1.05, at: [[-side - 0.35, 0, 1.7], [-side - 0.7, 0, 0.4], [side + 0.5, 0, 1.2], [side - 0.3, 0, 2.15], [-side + 0.75, 0, 2.6]] };
   }
-  return { scale: 1, at: [[-0.34 * width, 0, 2.9], [-0.19 * width, 0, 2.9], [0.33 * width, 0, 2.7], [0.17 * width, 0, 2.2]] };
+  return { scale: 1, at: [[-0.34 * width, 0, 2.9], [-0.19 * width, 0, 2.9], [0.33 * width, 0, 2.7], [0.17 * width, 0, 2.2], [0, 0, 1.9]] };
 }
 
 export const gardenShot = (): CameraShot => ({
@@ -164,6 +167,45 @@ function StumpModel() {
   );
 }
 
+/** むしレースの ゴールの 旗（チェッカー もようが 風に ゆれる） */
+function GoalFlagModel() {
+  const pole = useMemo(() => mat('#f4efe2', { roughness: 0.5 }), []);
+  const knob = useMemo(() => mat('#ffd166', { roughness: 0.4, metalness: 0.3 }), []);
+  const stone = useMemo(() => mat('#a39a8e', { roughness: 0.9, bumpMap: grainBump(12, 32), bumpScale: 2 }), []);
+  const cloth = useMemo(
+    () =>
+      mat('#ffffff', {
+        roughness: 0.8,
+        side: THREE.DoubleSide,
+        map: paint('race-flag', 128, (g, s) => {
+          const n = 4;
+          for (let x = 0; x < n; x++)
+            for (let y = 0; y < n; y++) {
+              g.fillStyle = (x + y) % 2 === 0 ? '#2b2622' : '#fffaf0';
+              g.fillRect((x * s) / n, (y * s) / n, s / n, s / n);
+            }
+        }),
+      }),
+    [],
+  );
+  const flag = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    if (flag.current) flag.current.rotation.y = Math.sin(clock.elapsedTime * 2.4) * 0.3;
+  });
+  return (
+    <group>
+      <mesh geometry={GEO.sphere()} material={stone} position={[0, 0.02, 0]} scale={[0.2, 0.08, 0.16]} castShadow receiveShadow />
+      <mesh geometry={GEO.cylinder()} material={pole} position={[0, 0.45, 0]} scale={[0.025, 0.9, 0.025]} castShadow />
+      <mesh geometry={GEO.sphere()} material={knob} position={[0, 0.91, 0]} scale={0.04} />
+      <group ref={flag} position={[0, 0.72, 0]}>
+        <mesh material={cloth} position={[0.2, 0, 0]} castShadow>
+          <planeGeometry args={[0.4, 0.3]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
 /** アリの すの 入口：土の 山と 穴、まわりを 歩く クロオオアリ */
 function AntHillModel() {
   const soil = useMemo(() => mat('#8a6a50', { roughness: 1, bumpMap: grainBump(31, 48), bumpScale: 3 }), []);
@@ -254,6 +296,21 @@ export function GardenScene() {
         <Portal position={at(3)} onTap={() => go('nest')} label="アリの す" hit={[0.85 * pl.scale, 0.5 * pl.scale]}>
           <group scale={0.95 * pl.scale}>
             <AntHillModel />
+          </group>
+        </Portal>
+        <Portal
+          position={at(4)}
+          onTap={() => {
+            // 4 ひきを 先に きめて おく（レースの 画面を 用意する ときに 虫の シェーダも いっしょに 用意する）
+            const p = racePools();
+            useRace.getState().setup(p.known, p.all);
+            go('race');
+          }}
+          label="むしレース"
+          hit={[0.55 * pl.scale, 0.85 * pl.scale]}
+        >
+          <group scale={0.9 * pl.scale}>
+            <GoalFlagModel />
           </group>
         </Portal>
         <Portal position={at(2)} onTap={() => go('battle')} label="むしずもう" hit={[1.0 * pl.scale, 0.7 * pl.scale]}>

@@ -40,11 +40,74 @@ export type IconName =
   | 'fish'
   | 'ant'
   | 'weed'
-  | 'tap';
+  | 'tap'
+  | 'flag'
+  | 'wind'
+  | 'rain'
+  | 'bird'
+  | 'acorn'
+  | 'sand'
+  | 'hill';
 
 const S = { stroke: '#4a3b2a', strokeWidth: 5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 const PATHS: Record<IconName, ReactElement> = {
+  flag: (
+    <g {...S}>
+      <path d="M28 88 V14" fill="none" strokeWidth={6} />
+      <path d="M30 16 H78 V52 H30 Z" fill="#fffaf0" />
+      {[0, 1, 2, 3].map((x) =>
+        [0, 1, 2].map((y) => ((x + y) % 2 === 0 ? <rect key={`${x}-${y}`} x={30 + x * 12} y={16 + y * 12} width="12" height="12" fill="#3b302b" stroke="none" /> : null)),
+      )}
+      <path d="M30 16 H78 V52 H30 Z" fill="none" />
+    </g>
+  ),
+  wind: (
+    <g {...S} fill="none" stroke="#5aa9f0" strokeWidth={7}>
+      <path d="M14 38 H62 C72 38 76 28 70 22 C64 16 56 20 56 26" />
+      <path d="M14 54 H78 C88 54 90 66 82 70 C76 74 70 68 72 62" />
+      <path d="M20 70 H50" />
+    </g>
+  ),
+  rain: (
+    <g {...S}>
+      <path d="M26 54 C14 54 14 36 28 36 C30 22 50 18 56 30 C64 22 80 28 76 42 C88 44 86 56 74 56 Z" fill="#cfd8dc" />
+      {[34, 50, 66].map((x) => (
+        <path key={x} d={`M${x} 64 L${x - 5} 78`} fill="none" stroke="#4fa3d1" strokeWidth={6} />
+      ))}
+    </g>
+  ),
+  bird: (
+    <g {...S}>
+      <path d="M12 46 C26 34 40 36 50 48 C60 36 74 34 88 46 C74 44 62 50 50 62 C38 50 26 44 12 46 Z" fill="#5d4b3c" />
+    </g>
+  ),
+  acorn: (
+    <g {...S}>
+      <path d="M32 44 C32 70 42 84 50 86 C58 84 68 70 68 44 Z" fill="#b5835a" />
+      <path d="M26 46 C26 32 74 32 74 46 Z" fill="#7a5a3a" />
+      <path d="M50 32 V22" fill="none" />
+    </g>
+  ),
+  sand: (
+    <g {...S}>
+      <path d="M12 74 C26 52 40 48 52 58 C62 48 76 50 88 74 Z" fill="#e6cf98" />
+      {[
+        [34, 66],
+        [50, 70],
+        [64, 64],
+        [44, 62],
+      ].map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="2.5" fill="#a98b55" stroke="none" />
+      ))}
+    </g>
+  ),
+  hill: (
+    <g {...S}>
+      <path d="M10 78 C30 78 36 30 56 30 C72 30 76 78 90 78 Z" fill="#a1887f" />
+      <path d="M40 50 L56 34 M56 34 V44 M56 34 H46" fill="none" stroke="#fffaf0" strokeWidth={5} />
+    </g>
+  ),
   camera: (
     <g {...S}>
       <path d="M20 36 H36 L42 26 H58 L64 36 H80 V74 H20 Z" fill="#8fa3b8" />

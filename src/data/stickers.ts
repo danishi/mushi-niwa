@@ -31,6 +31,9 @@ export const STICKERS: readonly StickerDef[] = [
   { id: 'nest-1', label: 'アリの す', how: 'じょおうアリの すづくりを はじめる', need: { stat: 'nestFound', n: 1 }, icon: 'ant', color: '#8d6e63' },
   { id: 'ant-10', label: 'はたらきアリ 10ぴき', how: 'アリの すで はたらきアリを 10ぴき そだてる', need: { stat: 'antBorn', n: 10 }, icon: 'ant', color: '#6d4c41' },
   { id: 'nest-flight', label: 'けっこんひこう', how: 'はねアリが とびたつのを みおくる', need: { stat: 'nestFlight', n: 1 }, icon: 'sparkle', color: '#f6a35b' },
+  { id: 'race-1', label: 'むしレース', how: 'むしレースで よそうを する', need: { stat: 'race', n: 1 }, icon: 'flag', color: '#5aa9f0' },
+  { id: 'race-hit', label: 'よそう あたり', how: 'むしレースで 1ばんを あてる', need: { stat: 'raceHit', n: 1 }, icon: 'flag', color: '#ff9f1c' },
+  { id: 'race-hit-5', label: 'よそう めいじん', how: 'むしレースで 5かい 1ばんを あてる', need: { stat: 'raceHit', n: 5 }, icon: 'star', color: '#e5533d' },
   { id: 'met-6', label: 'なかま 6しゅるい', how: '6しゅるいの むしを そだてる', need: { stat: 'met', n: 6 }, icon: 'book', color: '#a47148' },
   { id: 'met-all', label: 'むし はかせ', how: 'ぜんぶの むしを そだてる', need: { stat: 'met', n: SPECIES_ORDER.length }, icon: 'star', color: '#d4a017' },
 ];

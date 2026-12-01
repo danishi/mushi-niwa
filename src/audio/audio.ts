@@ -33,7 +33,11 @@ export type SfxName =
   | 'drip'
   | 'taiko'
   | 'clash'
-  | 'cheer';
+  | 'cheer'
+  | 'whistle'
+  | 'splash'
+  | 'gust'
+  | 'hawk';
 
 export type BgmMood = 'day' | 'night' | 'title';
 
@@ -284,6 +288,25 @@ class AudioEngine {
       case 'drip':
         // ツチハンミョウの しずくが「ぽた、ぽた」
         for (let i = 0; i < 3; i++) this.tone(1200 - i * 120, t + i * 0.22, 0.09, { type: 'sine', gain: 0.18, slideTo: 500 - i * 40 });
+        break;
+      case 'whistle':
+        // むしレースの「よーい どん」の ふえ（ぴっ・ぴっ・ぴーっ）
+        [0, 0.5, 1.0].forEach((d, i) => this.tone(i === 2 ? 2350 : 1980, t + d, i === 2 ? 0.55 : 0.14, { type: 'square', gain: 0.07, attack: 0.01 }));
+        this.noiseBurst(t + 1.0, 0.55, { type: 'bandpass', freq: 2400, q: 6, gain: 0.05 });
+        break;
+      case 'splash':
+        // みずたまりに はいる「ぱしゃっ」
+        this.noiseBurst(t, 0.22, { type: 'bandpass', freq: 1800, freqTo: 600, q: 1.2, gain: 0.25 });
+        this.tone(700, t, 0.08, { type: 'sine', gain: 0.1, slideTo: 1400 });
+        break;
+      case 'gust':
+        // かぜの「ひゅーっ」
+        this.noiseBurst(t, 1.6, { type: 'bandpass', freq: 500, freqTo: 1400, q: 3, gain: 0.18 });
+        break;
+      case 'hawk':
+        // 空の 上の とり「ぴーひょろろ」（とおくから）
+        this.tone(1700, t, 0.5, { type: 'sine', gain: 0.08, slideTo: 2100, attack: 0.05 });
+        for (let i = 0; i < 3; i++) this.tone(1900 - i * 120, t + 0.55 + i * 0.14, 0.12, { type: 'sine', gain: 0.06, slideTo: 1500 - i * 100 });
         break;
       case 'nope':
         this.tone(330, t, 0.12, { type: 'sine', gain: 0.2 });

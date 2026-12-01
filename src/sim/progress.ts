@@ -20,7 +20,9 @@ export type StatKey =
   | 'nightCare' // 夜に お世話した 回数
   | 'nestFound' // アリの 巣を はじめた 回数
   | 'antBorn' // アリの 巣で 生まれた はたらきアリ
-  | 'nestFlight'; // 結婚飛行で とびたった 羽アリ
+  | 'nestFlight' // 結婚飛行で とびたった 羽アリ
+  | 'race' // むしレースを 走りおえた 回数
+  | 'raceHit'; // むしレースの 予想が あたった 回数
 
 /** 記録から 計算する 値（ゲーム本体の 状態を 見る） */
 export type DerivedKey = 'met' | 'visitorKinds';

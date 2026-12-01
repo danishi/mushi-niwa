@@ -14,6 +14,7 @@ import { speak } from '../../text/speech';
 import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { SpeciesIcon } from '../../ui/SpeciesIcon';
+import { useSettledUnlock } from '../../ui/useSettledUnlock';
 
 const RESULT_TEXT = {
   win: 'かったね！ どっちも がんばったね',
@@ -143,36 +144,6 @@ function HowToGuide({ start, onDone }: { start: number; onDone: () => void }) {
       )}
     </div>
   );
-}
-
-/**
- * 取組が 終わった あと しばらくは 結果の ボタンを 押せない（連打の いきおいで 次へ 進まない）。
- * 終わってから `minMs` たち、しかも 画面へ の タップが `quietMs` やんだら 押せる ように なる。
- */
-function useSettledUnlock(key: string | null, minMs = 2000, quietMs = 700): boolean {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    setOpen(false);
-    if (!key) return;
-    const start = performance.now();
-    let last = start;
-    const onDown = () => {
-      last = performance.now();
-    };
-    window.addEventListener('pointerdown', onDown, true);
-    const id = window.setInterval(() => {
-      const now = performance.now();
-      if (now - start >= minMs && now - last >= quietMs) {
-        setOpen(true);
-        window.clearInterval(id);
-      }
-    }, 100);
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener('pointerdown', onDown, true);
-    };
-  }, [key, minMs, quietMs]);
-  return open;
 }
 
 function Select() {

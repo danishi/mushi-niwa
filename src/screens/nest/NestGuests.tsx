@@ -16,6 +16,7 @@ import { FLAGS } from '../../state/flags';
 import { useGame } from '../../state/game';
 import { useNest } from '../../state/nest';
 import { useProgress } from '../../state/progress';
+import { Fit } from '../../three/Fit';
 import { emitParticles } from '../../three/Particles';
 import { sayNest } from './nestTap';
 
@@ -43,42 +44,6 @@ const SURFACE_LEN: [number, number] = [0.2, 0.95];
 
 function randomOf<T>(xs: readonly T[]): T | undefined {
   return xs[Math.floor(Math.random() * xs.length)];
-}
-
-/** 中の 体の 大きさを 測って、体長（ワールド単位）が はんいに おさまるよう 大きさを そろえる（はじめの 数フレームは かくして 測る） */
-function Fit({ range, children }: { range: [number, number]; children: ReactNode }) {
-  const ref = useRef<THREE.Group>(null);
-  const frames = useRef(0);
-  const box = useMemo(() => new THREE.Box3(), []);
-  const size = useMemo(() => new THREE.Vector3(), []);
-  useFrame(() => {
-    const g = ref.current;
-    if (!g || frames.current > 3) return;
-    frames.current++;
-    if (frames.current < 3) {
-      g.visible = false;
-      return;
-    }
-    g.scale.setScalar(1);
-    g.parent?.updateWorldMatrix(true, false);
-    g.traverse((o) => {
-      if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).boundingBox = null;
-    });
-    box.setFromObject(g, true);
-    box.getSize(size);
-    // 向きは まだ 決まって いない ことが あるので、いちばん 長い 辺を 体長と みる（ワールド単位）
-    const len = Math.max(size.x, size.y, size.z);
-    let k = 1;
-    if (len > range[1]) k = range[1] / len;
-    else if (len > 0 && len < range[0]) k = range[0] / len;
-    g.scale.setScalar(k);
-    g.visible = true;
-  });
-  return (
-    <group ref={ref} visible={false}>
-      {children}
-    </group>
-  );
 }
 
 /* ───────────── 地面の 上 ───────────── */

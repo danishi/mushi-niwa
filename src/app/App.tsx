@@ -6,6 +6,7 @@ import { GardenHud } from '../screens/garden/GardenHud';
 import { NestHud } from '../screens/nest/NestHud';
 import { ObserveHud } from '../screens/observe/ObserveHud';
 import { QuizHud } from '../screens/quiz/QuizHud';
+import { RaceHud } from '../screens/race/RaceHud';
 import { TitleHud } from '../screens/title/TitleHud';
 import { ZukanHud } from '../screens/zukan/ZukanHud';
 import { FLAGS } from '../state/flags';
@@ -28,6 +29,7 @@ const HUDS: Partial<Record<Screen, ComponentType>> = {
   battle: BattleHud,
   quiz: QuizHud,
   nest: NestHud,
+  race: RaceHud,
 };
 
 export function App() {

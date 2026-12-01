@@ -5,6 +5,7 @@ import { GardenScene, gardenShot } from '../screens/garden/GardenScene';
 import { NestScene, nestShot } from '../screens/nest/NestScene';
 import { ObserveScene, observeShot } from '../screens/observe/ObserveScene';
 import { QuizScene, quizShot } from '../screens/quiz/QuizScene';
+import { RaceScene, raceShot } from '../screens/race/RaceScene';
 import { TitleScene, titleShot } from '../screens/title/TitleScene';
 import { ZukanScene, zukanShot } from '../screens/zukan/ZukanScene';
 import type { Screen } from '../state/ui';
@@ -25,6 +26,7 @@ const REGISTRY: Partial<Record<Screen, SceneEntry>> = {
   battle: { Scene: BattleScene, shot: battleShot },
   quiz: { Scene: QuizScene, shot: quizShot },
   nest: { Scene: NestScene, shot: nestShot },
+  race: { Scene: RaceScene, shot: raceShot },
 };
 
 export function registerScene(screen: Screen, entry: SceneEntry) {
