@@ -39,7 +39,6 @@ export function QuizHud() {
   const { questions, index, picked, correct, start, pick, next } = useQuiz();
   useEffect(() => {
     start(met, seenGuests());
-    audio.startBgm('title');
   }, []); // 入ったときに 1 回だけ 問題を 作る
   const q = questions[index];
   useEffect(() => {

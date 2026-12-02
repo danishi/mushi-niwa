@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { audio } from '../audio/audio';
 import { dayPhase, nightFromPhase, playSecondsFor } from '../sim/simulate';
 import { env } from '../state/env';
 import { FLAGS } from '../state/flags';
@@ -7,6 +6,7 @@ import { useGame } from '../state/game';
 import { useNest } from '../state/nest';
 import { useSettings } from '../state/settings';
 import { useUi } from '../state/ui';
+import { syncBgm } from './BgmDirector';
 
 /** 夜ボタンで一時的に夜にできる（スズムシの声やカブトムシの活動を見るため） */
 export const nightOverride = { value: null as boolean | null };
@@ -48,9 +48,7 @@ export function SimDriver() {
       const g = useGame.getState();
       const phase = dayPhase(g.playSeconds + play, rt, now);
       const night = nightOverride.value ?? nightFromPhase(phase);
-      if ((env.targetNight > 0.5) !== night && screen !== 'title' && screen !== 'battle') {
-        audio.startBgm(night ? 'night' : 'day');
-      }
+      if ((env.targetNight > 0.5) !== night) syncBgm(night);
       env.targetNight = night ? 1 : 0;
       g.advance(play, night, now);
       useNest.getState().advance(play);

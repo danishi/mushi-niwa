@@ -39,9 +39,10 @@ export type SfxName =
   | 'gust'
   | 'hawk';
 
-export type BgmMood = 'day' | 'night' | 'title';
+import { BGM_STYLES, FORM, makeMotif, noteOf, varyMotif, type BgmMood, type BgmVoice, type DrumName, type Motif } from './bgm';
 
-const PENTA = [0, 2, 4, 7, 9]; // メジャーペンタトニック
+export type { BgmMood } from './bgm';
+
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
 class AudioEngine {
@@ -56,6 +57,15 @@ class AudioEngine {
   private bgmTimer: number | null = null;
   private nextNoteTime = 0;
   private step = 0;
+  /** 今の 曲の 出口。曲を かえる ときは 古い 出口を しぼって 新しい 出口を 作る（クロスフェード） */
+  private songOut: GainNode | null = null;
+  /** 今の 曲の モチーフ（A・B） */
+  private motifs: Motif[] = [];
+
+  /** 今 鳴らして いる 曲（E2E の 確認用） */
+  get mood() {
+    return this.bgmMood;
+  }
 
   get unlocked() {
     return this.ctx !== null && this.ctx.state === 'running';
@@ -138,7 +148,7 @@ class AudioEngine {
   private noiseBurst(
     t0: number,
     dur: number,
-    opts: { type?: BiquadFilterType; freq?: number; q?: number; gain?: number; freqTo?: number } = {},
+    opts: { type?: BiquadFilterType; freq?: number; q?: number; gain?: number; freqTo?: number; out?: AudioNode } = {},
   ) {
     const ctx = this.ctx!;
     const src = ctx.createBufferSource();
@@ -152,7 +162,7 @@ class AudioEngine {
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(opts.gain ?? 0.3, t0 + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(f).connect(g).connect(this.sfxGain);
+    src.connect(f).connect(g).connect(opts.out ?? this.sfxGain);
     src.start(t0, Math.random() * 0.5);
     src.stop(t0 + dur + 0.02);
   }
@@ -315,52 +325,179 @@ class AudioEngine {
     }
   }
 
-  /** 自動生成のオルゴール風 BGM */
+  /**
+   * 自動生成の BGM。モードごとの 曲調は `BGM_STYLES`（`bgm.ts`）。
+   * 同じ 曲の ままなら 何も しない。ちがう 曲なら 前の 曲を しぼりながら 次の 曲を 小節の 頭から はじめる。
+   */
   startBgm(mood: BgmMood) {
-    if (!this.ctx) return;
+    const ctx = this.ctx;
+    if (!ctx) return;
     if (this.bgmMood === mood && this.bgmTimer !== null) return;
-    this.bgmMood = mood;
-    if (this.bgmTimer === null) {
-      this.nextNoteTime = this.ctx.currentTime + 0.1;
-      this.bgmTimer = window.setInterval(() => this.schedule(), 100);
+    const t = ctx.currentTime;
+    if (this.songOut) {
+      const old = this.songOut;
+      old.gain.cancelScheduledValues(t);
+      old.gain.setValueAtTime(old.gain.value, t);
+      old.gain.linearRampToValueAtTime(0, t + 0.6);
+      window.setTimeout(() => old.disconnect(), 4000);
     }
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(1, t + 0.4);
+    out.connect(this.bgmGain);
+    this.songOut = out;
+    this.bgmMood = mood;
+    this.step = 0;
+    this.motifs = [];
+    this.nextNoteTime = t + 0.15;
+    if (this.bgmTimer === null) this.bgmTimer = window.setInterval(() => this.schedule(), 100);
   }
 
   stopBgm() {
     if (this.bgmTimer !== null) window.clearInterval(this.bgmTimer);
     this.bgmTimer = null;
     this.bgmMood = null;
+    if (this.songOut && this.ctx) {
+      const old = this.songOut;
+      old.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+      window.setTimeout(() => old.disconnect(), 2000);
+    }
+    this.songOut = null;
+  }
+
+  /** BGM の 楽器 1 音 */
+  private voice(v: BgmVoice, note: number, t: number, dur: number, gain: number) {
+    const out = this.songOut!;
+    const f = midi(note);
+    switch (v) {
+      case 'bell':
+        // オルゴール: 澄んだ 音＋高い 倍音が すぐ 消える
+        this.tone(f, t, dur, { type: 'sine', gain, out });
+        this.tone(f * 4, t, Math.min(dur, 0.25), { type: 'sine', gain: gain * 0.18, out });
+        break;
+      case 'marimba':
+        this.tone(f, t, dur, { type: 'sine', gain, out });
+        this.tone(f * 3.9, t, 0.06, { type: 'sine', gain: gain * 0.25, out });
+        break;
+      case 'pluck':
+        this.tone(f, t, Math.min(dur, 0.35), { type: 'triangle', gain, out });
+        break;
+      case 'flute':
+        // しの笛: ふわっと 立ちあがり、少し 息の 音
+        this.tone(f, t, dur, { type: 'sine', gain, attack: 0.05, out });
+        this.tone(f * 2, t, dur, { type: 'sine', gain: gain * 0.12, attack: 0.05, out });
+        this.noiseBurst(t, Math.min(dur, 0.12), { type: 'bandpass', freq: f * 2, q: 4, gain: gain * 0.25, out });
+        break;
+      case 'square':
+        this.tone(f, t, dur, { type: 'square', gain, out });
+        break;
+      case 'tri':
+        this.tone(f, t, dur, { type: 'triangle', gain, out });
+        break;
+      case 'sine':
+        this.tone(f, t, dur, { type: 'sine', gain, attack: 0.05, out });
+        break;
+    }
+  }
+
+  /** BGM の 打楽器 1 打 */
+  private drum(d: DrumName, t: number) {
+    const out = this.songOut!;
+    switch (d) {
+      case 'kick':
+        this.tone(130, t, 0.18, { type: 'sine', gain: 0.32, slideTo: 50, out });
+        break;
+      case 'snare':
+        this.noiseBurst(t, 0.1, { type: 'bandpass', freq: 1800, q: 0.9, gain: 0.12, out });
+        break;
+      case 'hat':
+        this.noiseBurst(t, 0.03, { type: 'highpass', freq: 7000, gain: 0.07, out });
+        break;
+      case 'shaker':
+        this.noiseBurst(t, 0.05, { type: 'highpass', freq: 5000, gain: 0.035, out });
+        break;
+      case 'wood':
+        // 時計の「こち」
+        this.tone(1750, t, 0.03, { type: 'sine', gain: 0.08, out });
+        this.noiseBurst(t, 0.02, { type: 'bandpass', freq: 2600, q: 8, gain: 0.08, out });
+        break;
+      case 'taiko':
+        this.tone(105, t, 0.4, { type: 'sine', gain: 0.24, slideTo: 58, out });
+        this.noiseBurst(t, 0.06, { type: 'lowpass', freq: 380, gain: 0.12, out });
+        break;
+      case 'rim':
+        // 太鼓の ふちの「カッ」
+        this.tone(950, t, 0.03, { type: 'triangle', gain: 0.06, out });
+        this.noiseBurst(t, 0.025, { type: 'bandpass', freq: 3000, q: 4, gain: 0.07, out });
+        break;
+    }
   }
 
   private schedule() {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== 'running' || !this.bgmMood) return;
-    const night = this.bgmMood === 'night';
-    const beat = night ? 0.6 : 0.42;
-    const root = night ? 60 : this.bgmMood === 'title' ? 67 : 65;
+    if (!ctx || ctx.state !== 'running' || !this.bgmMood || !this.songOut) return;
+    const st = BGM_STYLES[this.bgmMood];
+    const spb = st.stepsPerBar;
+    // しばらく 止まって いたら（タブを もどした ときなど）今から 鳴らす
+    if (this.nextNoteTime < ctx.currentTime - 0.5) this.nextNoteTime = ctx.currentTime + 0.05;
     while (this.nextNoteTime < ctx.currentTime + 0.3) {
-      const t = this.nextNoteTime;
       const s = this.step++;
-      const bar = Math.floor(s / 8) % 4;
-      const chordRoot = [0, 5, 7, 5][bar]!;
-      // ベース（小節頭）
-      if (s % 8 === 0) {
-        this.tone(midi(root - 24 + chordRoot), t, beat * 6, { type: 'sine', gain: 0.22, attack: 0.05, out: this.bgmGain });
+      const pos = s % spb;
+      const bar = Math.floor(s / spb);
+      const off = pos % 2 === 1 ? (st.swing ?? 0) * st.beat : 0;
+      const t = this.nextNoteTime + off;
+      const chord = st.chords[bar % st.chords.length]!;
+      // 16 小節ごとに 新しい モチーフ（8 小節の AABA を 2 回）
+      if (pos === 0 && (bar % 16 === 0 || this.motifs.length === 0)) {
+        const a = makeMotif(st);
+        this.motifs = [a, makeMotif(st), varyMotif(st, a)];
       }
-      // メロディ（ゆらぎのある確率で鳴らす）
-      const density = night ? 0.35 : 0.6;
-      if (Math.random() < density || s % 4 === 0) {
-        const deg = PENTA[Math.floor(Math.random() * PENTA.length)]!;
-        const oct = Math.random() < 0.3 ? 12 : 0;
-        this.tone(midi(root + deg + oct), t, beat * 2.5, { type: 'triangle', gain: 0.16, out: this.bgmGain });
+      const pair = Math.floor(bar / 2) % FORM.length;
+      // AABA の 2 つめの A は うしろ半分だけ かえる
+      const motif = pair === 1 ? this.motifs[2]! : this.motifs[FORM[pair]!]!;
+      const idx = motif[(bar % 2) * spb + pos];
+
+      // ベース
+      for (const [at, semi, len] of st.bass.notes) {
+        if (at === pos) this.voice(st.bass.voice, st.root - 24 + chord + semi, t, st.beat * len, st.bass.gain);
       }
-      // 夜は虫の声をときどき混ぜる
-      if (night && s % 16 === 10) {
-        for (let i = 0; i < 6; i++) this.tone(4500, t + i * 0.045, 0.04, { type: 'sine', gain: 0.025, out: this.bgmGain });
+      // 和音
+      const triad = [0, chordThird(st, chord), 7].map((d) => st.root - 12 + chord + d);
+      if (st.comp && st.comp.at.includes(pos)) {
+        for (const n of triad) this.voice(st.comp.voice, n, t, st.beat * st.comp.len, st.comp.gain);
       }
-      this.nextNoteTime += beat;
+      if (st.pad && pos === 0) {
+        for (const n of triad) this.tone(midi(n), t, st.beat * spb, { type: 'sine', gain: st.pad.gain, attack: 0.4, out: this.songOut });
+      }
+      // メロディ
+      if (idx !== null && idx !== undefined) {
+        let n = noteOf(st, idx, chord, pos === 0);
+        if (Math.random() < st.lead.octave) n += 12;
+        while (n > 93) n -= 12;
+        this.voice(st.lead.voice, n, t, st.beat * st.lead.len, st.lead.gain);
+      }
+      // 打楽器
+      if (st.drums) {
+        for (const [d, at] of Object.entries(st.drums) as [DrumName, number[]][]) {
+          if (at.includes(pos)) this.drum(d, t);
+        }
+      }
+      // ときどき まぜる 音
+      if (st.sprinkle === 'chirp' && s % 16 === 10) {
+        for (let i = 0; i < 6; i++) this.tone(4500, t + i * 0.045, 0.04, { type: 'sine', gain: 0.025, out: this.songOut });
+      }
+      if (st.sprinkle === 'drip' && pos === 3 && bar % 3 === 2) {
+        this.tone(1500 + Math.random() * 300, t, 0.1, { type: 'sine', gain: 0.05, slideTo: 600, out: this.songOut });
+      }
+      this.nextNoteTime += st.beat;
     }
   }
+}
+
+/** 和音の 3 度（音階に 長 3 度が あれば 長、なければ 短） */
+function chordThird(st: { scale: number[] }, chord: number) {
+  const pcs = st.scale.map((x) => x % 12);
+  return pcs.includes((chord + 4) % 12) ? 4 : 3;
 }
 
 export const audio = new AudioEngine();

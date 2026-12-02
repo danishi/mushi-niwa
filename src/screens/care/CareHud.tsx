@@ -28,11 +28,6 @@ export function CareHud() {
   const [memoryId, setMemoryId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
 
-  useEffect(() => {
-    if (!creature) return;
-    audio.startBgm('day');
-  }, [creature?.id]);
-
   // はじめての お手本：① 吹き出しを見てね → ② 光っている道具を押してね
   const tutorial = useUi((s) => s.tutorialStep);
   const setTutorial = useUi((s) => s.setTutorialStep);

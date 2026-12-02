@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ROOT, WIDE } from './app';
+import { APP, ROOT, WIDE } from './app';
 
 test('boots, unlocks audio by tap, shows title and opens garden', WIDE, async ({ page }) => {
   const errors: string[] = [];
@@ -41,4 +41,21 @@ test('PWA manifest is linked', async ({ page }) => {
   await page.goto(ROOT);
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');
   expect(href).toContain('manifest.webmanifest');
+});
+
+test('each mode plays its own music', async ({ page }) => {
+  await page.goto(APP);
+  await page.getByTestId('boot-tap').tap();
+  await expect(page.getByTestId('title-hud')).toBeVisible();
+  await page.waitForFunction(() => '__mushi' in window);
+  const bgm = () => page.evaluate(() => (window as unknown as { __mushi: { bgm: () => string | null } }).__mushi.bgm());
+  await expect.poll(bgm).toBe('title');
+  await page.getByTestId('start-button').tap();
+  await expect(page.getByTestId('garden-hud')).toBeVisible();
+  await expect.poll(bgm).toBe('day');
+  // ほかの モードへ 行くと 曲が かわる
+  for (const screen of ['zukan', 'quiz', 'race', 'nest', 'garden'] as const) {
+    await page.evaluate((s) => (window as unknown as { __mushi: { ui: { getState: () => { go: (s: string) => void } } } }).__mushi.ui.getState().go(s), screen);
+    await expect.poll(bgm, { timeout: 30000 }).toBe(screen === 'garden' ? 'day' : screen);
+  }
 });

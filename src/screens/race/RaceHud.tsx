@@ -316,7 +316,6 @@ export function RaceHud() {
   // にわの 入口から 来た ときは 4 ひきが もう えらばれて いる（3D の 用意に 間に あわせる）。
   // 直接 来た ときだけ ここで えらぶ。前に 来た ときの レースが のこって いたら 同じ 4 ひきで えらびなおし
   useEffect(() => {
-    audio.startBgm('title');
     const r = useRace.getState();
     if (!r.field) {
       const p = racePools();

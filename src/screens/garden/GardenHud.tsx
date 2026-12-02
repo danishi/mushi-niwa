@@ -149,9 +149,6 @@ export function GardenHud() {
   const picking = useUi((s) => s.pickingSlot);
   const setPicking = useUi((s) => s.setPickingSlot);
   const count = useGame((s) => s.creatures.length);
-  useEffect(() => {
-    audio.startBgm('day');
-  }, []);
   return (
     <div className="hud" data-testid="garden-hud">
       <div className="hud-row top">

@@ -7,7 +7,7 @@
 
 | コマンド | 内容 |
 |---|---|
-| `npm run dev` | 開発サーバー（`http://localhost:5173/mushi-niwa/`。`?fps` で FPS メーター、`?speed=30` で時間を 30 倍速、`?e2e` でテスト用フック `window.__mushi`（ストア。むしずもうは `battle`、むしクイズは `quiz`、アリの すは `nest`、むしレースは `race`）と `window.__r3f`（three のシーン）。URL の スイッチは `src/state/flags.ts` で まとめて 読む。`?e2e` では おきゃくさんが すぐ来て、`window.__forceVisitor` で種類を指定できる（アリの すの 通りすがりは `__forcePasser`・`__forceSoil`）。`__mushi.night.value = true` で夜にできる。`?lite` は いちばん 軽い 描画（低画質・解像度 半分）に 固定） |
+| `npm run dev` | 開発サーバー（`http://localhost:5173/mushi-niwa/`。`?fps` で FPS メーター、`?speed=30` で時間を 30 倍速、`?e2e` でテスト用フック `window.__mushi`（ストア。むしずもうは `battle`、むしクイズは `quiz`、アリの すは `nest`、むしレースは `race`、いまの 曲は `bgm()`）と `window.__r3f`（three のシーン）。URL の スイッチは `src/state/flags.ts` で まとめて 読む。`?e2e` では おきゃくさんが すぐ来て、`window.__forceVisitor` で種類を指定できる（アリの すの 通りすがりは `__forcePasser`・`__forceSoil`）。`__mushi.night.value = true` で夜にできる。`?lite` は いちばん 軽い 描画（低画質・解像度 半分）に 固定） |
 | `npm run build` | 型チェック（tsc 7）＋本番ビルド（`dist/`） |
 | `npm test` | Vitest（ロジックのユニットテスト。`src/**/*.test.ts`） |
 | `npm run e2e` | Playwright（WebKit で iPhone 16 縦 / iPad Pro 11 横）。先に `npm run build` が必要。iPad 横は `@wide` を 付けた テスト（横長の レイアウトに かかわる もの）だけ |
@@ -135,6 +135,7 @@ Vite 8 / TypeScript 7 / React 19 / three 0.187 / @react-three/fiber 9 / drei 10 
   - 問題の 種類（ユーザー要望で ふやした）: だれ？・ごはん・よるの むし・昆虫じゃない・あしの 数 に 加えて、ようちゅうを 見せて「おおきく なると だれ？」（白い イモムシ形の 幼虫どうしは いっしょに 出さない `GRUBS`）、さなぎに ならない むし（成虫だけ 育てる 種は 出さない）、みずの なかで くらす むし、にわの おきゃくさんを 見せて「だれ？」（`Question.guest` → `GuestSpecimen`。見つけた 子を 多めに）、にほんに すんで いない（`abroad`）、さわっちゃ いけない（`safety`。ほかの 選択肢は `warn` でも 外国でも ない 子だけ）。選択肢は `Choice.kind = 'visitor'` も ある。
   - ずかんは タブ（むし／おきゃくさん／シール／しゃしん）。おきゃくさんも むしと 同じく 台の 上の 3D（`GuestSpecimen`、外接箱で 大きさを そろえる）＋説明パネル（`ui.zukanGuest`）。説明パネル（`DetailSheet`）は 続きが あると 下に「↓」を 出す。
 - **リロードで最新版になる**（ユーザー要望）: Service Worker は index.html を 先に取りおかず、ページは NetworkFirst（`cache: 'no-cache'`、4 秒で オフライン用の 保存版に 切りかえ）。js/css は ハッシュ付きなので precache。新しい SW は skipWaiting / clientsClaim で すぐ入れかわるが、遊んでいる最中の 自動再読みこみは しない（タイトル画面で、しかも 開いている ページが 古い ときだけ。ページは ネット優先で もう 最新の ことが 多く、毎回 読みこみなおすと 公開の たびに 最初の 画面が チラつく。`src/app/pwa.ts`）。アプリに もどったときにも 更新を確かめる。設定画面に 版（`__APP_VERSION__`、CI では コミットの 先頭 7 文字）を出す。
+- **BGM は モードごとに ちがう 曲**（ユーザー要望）: 曲調の データは `src/audio/bgm.ts` の `BGM_STYLES`（タイトル＝オルゴール、にわ 昼＝6/8 の おさんぽ・夜＝虫の 声つきの しずかな 曲、ずかん＝ワルツ、クイズ＝時計の こちこち、むしずもう＝民謡音階の 太鼓と ふえ、むしレース＝うんどうかいの かけあし、アリの す＝土の 中の 木琴と しずく）。どの 画面で どの 曲かは `bgmMoodFor(screen, night)`（Vitest あり）。にわ・お世話・かんさつは 同じ 曲で 昼夜だけ かわる。曲を 鳴らすのは `BgmDirector`（`src/app/`）が 画面の 切りかえを 見て 1 か所で きめ、昼夜の 切りかえは `syncBgm(night)`。各 HUD では `startBgm` を 呼ばない。曲は 2 小節の モチーフを AABA で くりかえし（16 小節ごとに 作りなおす）、曲が かわる ときは 曲ごとの 出口（`songOut`）を しぼって クロスフェード。
 - **3D アセットは外部に頼らない**: 虫・ジオラマはプロシージャル生成のみ（ロフト曲面・チューブ・プリミティブ）。音も Web Audio で合成（`src/audio/audio.ts`）。外部フォント・外部リクエストなし。
 
 ## 規約

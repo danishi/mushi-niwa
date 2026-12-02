@@ -20,8 +20,8 @@ registerPwa();
 
 // E2E テスト用のフック（?e2e のときだけ）
 if (FLAGS.e2e) {
-  void Promise.all([import('./state/game'), import('./state/ui'), import('./state/settings'), import('./state/progress'), import('./state/photos'), import('./app/SimDriver'), import('./state/battle'), import('./state/quiz'), import('./state/nest'), import('./state/race')]).then(([g, u, st, pr, ph, sd, bt, qz, ne, rc]) => {
+  void Promise.all([import('./state/game'), import('./state/ui'), import('./state/settings'), import('./state/progress'), import('./state/photos'), import('./app/SimDriver'), import('./state/battle'), import('./state/quiz'), import('./state/nest'), import('./state/race'), import('./audio/audio')]).then(([g, u, st, pr, ph, sd, bt, qz, ne, rc, au]) => {
     // night: { value: true } で 夜に できる（おきゃくさんの 夜の 出かたの 確認用）
-    (window as unknown as Record<string, unknown>).__mushi = { game: g.useGame, ui: u.useUi, settings: st.useSettings, progress: pr.useProgress, photos: ph.usePhotos, night: sd.nightOverride, battle: bt.useBattle, quiz: qz.useQuiz, nest: ne.useNest, race: rc.useRace };
+    (window as unknown as Record<string, unknown>).__mushi = { game: g.useGame, ui: u.useUi, settings: st.useSettings, progress: pr.useProgress, photos: ph.usePhotos, night: sd.nightOverride, battle: bt.useBattle, quiz: qz.useQuiz, nest: ne.useNest, race: rc.useRace, bgm: () => au.audio.mood };
   });
 }

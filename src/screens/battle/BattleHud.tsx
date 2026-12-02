@@ -399,7 +399,6 @@ export function BattleHud() {
   const active = useBattle((b) => b.state !== null);
   const reset = useBattle((b) => b.reset);
   useEffect(() => {
-    audio.startBgm('title');
     return () => reset();
   }, [reset]);
   return (

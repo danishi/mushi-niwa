@@ -15,6 +15,7 @@ import { useUi, type Screen } from '../state/ui';
 import { FpsMeter } from '../ui/FpsMeter';
 import { LoadingVeil } from '../ui/LoadingVeil';
 import { StickerToast } from '../ui/Sticker';
+import { BgmDirector } from './BgmDirector';
 import { Boot } from './Boot';
 import { SimDriver } from './SimDriver';
 import { hasWebGL } from './webgl';
@@ -49,6 +50,7 @@ export function App() {
   return (
     <div className="app">
       <SimDriver />
+      <BgmDirector />
       <div className="canvas-wrap">
         {webgl ? (
           <World />

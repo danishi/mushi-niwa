@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { audio } from '../audio/audio';
+import { syncBgm } from '../app/BgmDirector';
 import { nightOverride } from '../app/SimDriver';
 import { env } from '../state/env';
 import { speak } from '../text/speech';
@@ -38,7 +39,7 @@ export function SkyToggle({ position }: { position: [number, number, number] }) 
         env.targetNight = next ? 1 : 0;
         setNight(next);
         audio.play('sparkle');
-        audio.startBgm(next ? 'night' : 'day');
+        syncBgm(next);
         speak(next ? 'よるに なったよ' : 'あさに なったよ');
         emitParticles('sparkle', position, 16);
       }}
