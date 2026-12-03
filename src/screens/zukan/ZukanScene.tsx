@@ -120,7 +120,7 @@ function hasInstances(g: THREE.Object3D | null): boolean {
  * 外接箱から 横幅を そろえて 台の 上面に のせる。タップすると いつもの 反応（まるまる・あしを けるなど）。
  */
 export function GuestSpecimen({ id, larva = false }: { id: VisitorId; larva?: boolean }) {
-  // ガは ずかんで 幼虫の すがたにも 切りかえられる（幼虫は にわには 来ない）
+  // ガ・蚊・ハエは ずかんで 幼虫の すがたにも 切りかえられる（幼虫は にわには 来ない）
   const Larva = larva ? VISITOR_LARVAE[id] : undefined;
   const Model = Larva ?? VISITOR_MODELS[id];
   const flier = !Larva && VISITORS[id].where === 'air';

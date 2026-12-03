@@ -568,6 +568,47 @@ const DRAW: Record<VisitorId, ReactElement> = {
       <path d="M45 22 Q38 14 32 14 M55 22 Q62 14 68 14" fill="none" {...S} strokeWidth={2} />
     </g>
   ),
+  hitosujishimaka: (
+    <g>
+      {/* ながい あし（白い 輪）と 細い はね、黒い からだに 白い すじ、ながい くち */}
+      <path d="M44 42 L26 54 L14 76 M56 42 L74 54 L86 76 M45 46 L30 66 L26 92 M55 46 L70 66 L74 92 M46 52 L40 72 L44 96 M54 52 L60 72 L56 96" fill="none" stroke="#1c1c20" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+      {[
+        [17, 71],
+        [83, 71],
+        [27, 85],
+        [73, 85],
+        [43, 90],
+        [57, 90],
+      ].map(([x, y]) => (
+        <circle key={`${x}${y}`} cx={x} cy={y} r={2.2} fill="#f2f4f6" />
+      ))}
+      <ellipse cx="34" cy="50" rx="18" ry="5" fill="#e6eaee" fillOpacity={0.7} {...S} strokeWidth={1.8} transform="rotate(20 34 50)" />
+      <ellipse cx="66" cy="50" rx="18" ry="5" fill="#e6eaee" fillOpacity={0.7} {...S} strokeWidth={1.8} transform="rotate(-20 66 50)" />
+      <ellipse cx="50" cy="70" rx="6" ry="20" fill="#1e1e24" {...S} strokeWidth={2.5} />
+      {[60, 67, 74, 81].map((y) => (
+        <path key={y} d={`M45 ${y} Q50 ${y + 1.5} 55 ${y}`} fill="none" stroke="#e8ecee" strokeWidth={1.6} />
+      ))}
+      <ellipse cx="50" cy="40" rx="9" ry="10" fill="#1e1e24" {...S} strokeWidth={2.5} />
+      <path d="M50 32 V47" stroke="#f2f4f6" strokeWidth={2.5} strokeLinecap="round" />
+      <circle cx="50" cy="25" r="6" fill="#26262c" {...S} strokeWidth={2.5} />
+      <path d="M50 20 V4" stroke="#1c1c20" strokeWidth={2} strokeLinecap="round" />
+      <path d="M47 21 Q40 12 36 6 M53 21 Q60 12 64 6" fill="none" stroke="#3a3a40" strokeWidth={1.6} strokeLinecap="round" />
+    </g>
+  ),
+  hirozukinbae: (
+    <g>
+      <path d="M40 48 L24 40 L16 50 M60 48 L76 40 L84 50 M40 56 L22 64 L16 76 M60 56 L78 64 L84 76 M42 64 L30 82 L30 94 M58 64 L70 82 L70 94" fill="none" stroke="#1a1a1a" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="34" cy="66" rx="12" ry="24" fill="#eef2ee" fillOpacity={0.7} {...S} strokeWidth={2} transform="rotate(25 34 66)" />
+      <ellipse cx="66" cy="66" rx="12" ry="24" fill="#eef2ee" fillOpacity={0.7} {...S} strokeWidth={2} transform="rotate(-25 66 66)" />
+      <ellipse cx="50" cy="70" rx="15" ry="16" fill="#3c8a3a" {...S} />
+      <ellipse cx="50" cy="44" rx="16" ry="13" fill="#2c8644" {...S} />
+      <path d="M44 36 l-2 -5 M56 36 l2 -5 M48 40 l-1 -5 M52 40 l1 -5" stroke="#101010" strokeWidth={1.8} strokeLinecap="round" />
+      <ellipse cx="50" cy="26" rx="15" ry="9" fill="#b8b49c" {...S} />
+      <ellipse cx="40" cy="24" rx="8" ry="9" fill="#8a2a1e" {...S} strokeWidth={2.5} />
+      <ellipse cx="60" cy="24" rx="8" ry="9" fill="#8a2a1e" {...S} strokeWidth={2.5} />
+      <path d="M50 32 V38" stroke="#d0b040" strokeWidth={3} strokeLinecap="round" />
+    </g>
+  ),
   kirigirisu: (
     <g>
       <path d="M42 46 L26 76 L22 96 M58 46 L74 76 L78 96" fill="none" stroke="#7ea442" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />

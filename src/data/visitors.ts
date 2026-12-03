@@ -1,6 +1,6 @@
 /**
  * にわに ときどき 来る「おきゃくさん」。育てる ことは できないが、見つけて タップすると ずかんに のる。
- * 事実は docs/visitors-research.md（-2〜-11 も）の 出典つき 調査に もとづく。
+ * 事実は docs/visitors-research.md（-2〜-12 も）の 出典つき 調査に もとづく。
  */
 export type VisitorId =
   | 'shiokara'
@@ -44,6 +44,8 @@ export type VisitorId =
   | 'oosukashiba'
   | 'yonagunisan'
   | 'iraga'
+  | 'hitosujishimaka'
+  | 'hirozukinbae'
   | 'kirigirisu';
 
 export interface VisitorDef {
@@ -61,11 +63,11 @@ export interface VisitorDef {
   flier: boolean;
   /** 来る 時間（夜は 暗いので night と any の 子だけ） */
   time: 'day' | 'night' | 'any';
-  /** いる あいだ ときどき 鳴く（cicada: アブラゼミ / minmin: ミンミンゼミ / chirp: コオロギ / gichon: キリギリス / croak: カエル） */
-  call?: 'cicada' | 'minmin' | 'chirp' | 'gichon' | 'croak';
+  /** いる あいだ ときどき 鳴く（cicada: アブラゼミ / minmin: ミンミンゼミ / chirp: コオロギ / gichon: キリギリス / croak: カエル / whine: 蚊の はおと） */
+  call?: 'cicada' | 'minmin' | 'chirp' | 'gichon' | 'croak' | 'whine';
   /** 豆知識（ルビ記法） */
   facts: string[];
-  /** 幼虫の 豆知識（ガ。幼虫の すがたは ずかんでだけ 見られる。モデルは VISITOR_LARVAE） */
+  /** 幼虫の 豆知識（ガ・蚊・ハエ。幼虫の すがたは ずかんでだけ 見られる。モデルは VISITOR_LARVAE） */
   larvaFacts?: string[];
   notInsect?: string;
   /**
@@ -1140,6 +1142,79 @@ export const VISITORS: Record<VisitorId, VisitorDef> = {
   },
 
 
+  hitosujishimaka: {
+    id: 'hitosujishimaka',
+    name: 'ヒトスジシマカ',
+    kana: 'ひとすじしまか',
+    scientific: 'Aedes albopictus',
+    where: 'air',
+    react: 'fly',
+    flier: true,
+    time: 'day',
+    call: 'whine',
+    facts: [
+      'ちを すうのは メスだけ。たまごを そだてる えいように するんだ。ふだんは オスも メスも はなの みつを すって いるよ',
+      'くろい からだに しろい しまもよう。せなかに しろい すじが 1ぽん あるから「ヒトスジシマカ」って いうんだよ',
+      '「ぷーん」は はねの おと。1びょうに なんびゃっかいも はばたいて いるんだ',
+      'オスの しょっかくは ふさふさ。メスの はねの おとを きいて みつけるんだよ',
+    ],
+    larvaFacts: [
+      '{幼虫|ようちゅう}は ボウフラ。みずの なかで くらして、おしりの くだを みずの うえに だして いきを するよ',
+      'からだを ぼうの ように ふって およぐから「ぼうふり」、それが「ボウフラ」に なったんだ',
+      'バケツや うえきばちの おさらに たまった、ちいさな みずで そだつよ。10にちくらいで かに なるんだ',
+      'さなぎは「オニボウフラ」。さなぎなのに、すいすい およぐんだよ',
+    ],
+    caution:
+      '昼に活動し、特に朝夕によく血を吸う蚊で、5〜11月ごろに見られます。血を吸うのはメスだけです。デング熱やチクングニア熱などの感染症を媒介することがあるので、長そで・長ズボンや虫よけ剤で刺されないようにしましょう。幼虫（ボウフラ）は植木鉢の受け皿・バケツ・空き缶・古タイヤなどにたまったわずかな水で育ち、10日ほどで成虫になります。水たまりをこまめに捨てることが、いちばんの発生予防です。',
+    color: '#2a2a30',
+    // ほんとうは 4.5mm ほど。子どもが 見つけて タップ できる 大きさに する
+    scale: 2.6,
+    sources: [
+      'https://ja.wikipedia.org/wiki/%E3%83%92%E3%83%88%E3%82%B9%E3%82%B8%E3%82%B7%E3%83%9E%E3%82%AB',
+      'https://ja.wikipedia.org/wiki/%E3%82%AB',
+      'https://animaldiversity.org/accounts/Aedes_albopictus/',
+      'https://en.wikipedia.org/wiki/Aedes_albopictus',
+      'https://en.wikipedia.org/wiki/Mosquito',
+      'https://www.pref.okayama.jp/uploaded/life/913861_8737518_misc.pdf',
+    ],
+  },
+
+  hirozukinbae: {
+    id: 'hirozukinbae',
+    name: 'ヒロズキンバエ',
+    kana: 'ひろずきんばえ',
+    scientific: 'Lucilia sericata',
+    where: 'ground',
+    react: 'fly',
+    flier: true,
+    time: 'day',
+    facts: [
+      'ぴかぴか ひかる みどりいろの ハエだよ。キンバエの なかまで、めは あかちゃいろなんだ',
+      'まえあしを すりすり するのは、からだの おそうじ。ハエの なかまは あしで あじも わかるんだよ',
+      'はねは 2まい。うしろの はねは ちいさな こんぼうに かわって、とぶ ときに からだの バランスを とるよ',
+      'はなの みつや かふんも たべるよ。ハウスの イチゴの はなに かふんを はこぶ おてつだいも して いるんだ',
+    ],
+    larvaFacts: [
+      '{幼虫|ようちゅう}は ウジ。あしが なくて、しろくて まえが とがった かたちだよ',
+      'しんだ いきものや ふんを たべて、つちに かえす おそうじやさんだよ',
+      'おおきく なると つちに もぐって さなぎに なるよ',
+      'なおりにくい きずを きれいに する おくすりとして、びょういんで つかわれる ことも あるんだ',
+    ],
+    caution:
+      '金属光沢のある緑色のクロバエ科のハエで、春から秋の昼に見られます。成虫は花の蜜や花粉のほか、動物の死がいやふんにも集まるので、食べ物にはふたをしましょう。幼虫（ウジ）は死がいなどを食べて分解する役目があり、医療では治りにくい傷を清める「マゴットセラピー」にも使われます。日本ではイチゴの施設栽培で、ミツバチを補う花粉媒介昆虫（商品名「ビーフライ」）としても利用されています。',
+    color: '#3c8a4a',
+    // ほんとうは 1cm ほど。上の 段で 見つけやすい 大きさに する
+    scale: 3.0,
+    sources: [
+      'https://animaldiversity.org/accounts/Lucilia_sericata/',
+      'https://en.wikipedia.org/wiki/Lucilia_sericata',
+      'https://www.maff.go.jp/j/kanbo/kihyo03/gityo/new_tech_cultivar/2020/2020seika-07.html',
+      'https://pmc.ncbi.nlm.nih.gov/articles/PMC4107972/',
+      'https://pmc.ncbi.nlm.nih.gov/articles/PMC4028494/',
+      'https://en.wikipedia.org/wiki/Halteres',
+    ],
+  },
+
   kirigirisu: {
     id: 'kirigirisu',
     name: 'キリギリス',
@@ -1192,6 +1267,8 @@ export const VISITOR_ORDER: VisitorId[] = [
   'mitsubachi',
   'afurikamitsubachi',
   'oosuzumebachi',
+  'hirozukinbae',
+  'hitosujishimaka',
   'kurooari',
   'hiari',
   'hakiriari',

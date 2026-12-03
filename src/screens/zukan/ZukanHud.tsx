@@ -147,7 +147,7 @@ function GuestDetail({ id }: { id: VisitorId }) {
   const larvaOn = useUi((s) => s.zukanGuestLarva);
   const setLarva = useUi((s) => s.setZukanGuestLarva);
   const v = VISITORS[id];
-  // ガは おとなと 幼虫を 切りかえて 見られる（幼虫は にわには 来ないので ずかんでだけ）
+  // ガ・蚊・ハエは おとなと 幼虫を 切りかえて 見られる（幼虫は にわには 来ないので ずかんでだけ）
   const larva = larvaOn && !!v.larvaFacts;
   const facts = larva ? v.larvaFacts! : v.facts;
   return (

@@ -14,6 +14,7 @@ import { Dangomushi, Mimizu } from './soil';
 import { Afurikamitsubachi, Amagaeru, Kirigirisu, Konohamushi, Mitsubachi, Tamamushi } from './familiar';
 import { MiyamaKuwagata } from './kuwagata';
 import { Iraga, IragaLarva, Oosukashiba, OosukashibaLarva, Yonagunisan, YonagunisanLarva } from './moths';
+import { Boufura, Hirozukinbae, Hitosujishimaka, Uji } from './flies';
 
 /**
  * にわに ときどき 来る「おきゃくさん」。育てる 虫より 軽い つくりにして、
@@ -1515,12 +1516,16 @@ export const VISITOR_MODELS = {
   oosukashiba: Oosukashiba,
   yonagunisan: Yonagunisan,
   iraga: Iraga,
+  hitosujishimaka: Hitosujishimaka,
+  hirozukinbae: Hirozukinbae,
   kirigirisu: Kirigirisu,
 } as const;
 
-/** ガの 幼虫（ずかんでだけ 見られる。にわには おとなだけが 来る） */
+/** ガ・蚊・ハエの 幼虫（ずかんでだけ 見られる。にわには おとなだけが 来る） */
 export const VISITOR_LARVAE: Partial<Record<VisitorId, (p: { anim: AnimRef }) => ReactElement>> = {
   oosukashiba: OosukashibaLarva,
   yonagunisan: YonagunisanLarva,
   iraga: IragaLarva,
+  hitosujishimaka: Boufura,
+  hirozukinbae: Uji,
 };

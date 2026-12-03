@@ -30,6 +30,7 @@ export type SfxName =
   | 'correct'
   | 'clack'
   | 'buzz'
+  | 'whine'
   | 'drip'
   | 'taiko'
   | 'clash'
@@ -277,6 +278,14 @@ class AudioEngine {
         [0, 7, 13].forEach((d, i) => this.tone(230 + d, t + i * 0.03, w, { type: 'sawtooth', gain: 0.05, attack: 0.25, slideTo: 300 + d }));
         this.tone(460, t, w, { type: 'triangle', gain: 0.03, attack: 0.3, slideTo: 600 });
         this.noiseBurst(t, w, { type: 'bandpass', freq: 500, freqTo: 800, q: 2, gain: 0.08 });
+        break;
+      }
+      case 'whine': {
+        // 蚊の「ぷーん」：高い はおとが ちかづいて ふくらみ、通りすぎて すこし 低く なる
+        const w = 1.5;
+        this.tone(640, t, w, { type: 'sawtooth', gain: 0.022, attack: 0.7, slideTo: 560 });
+        this.tone(652, t + 0.02, w, { type: 'sawtooth', gain: 0.016, attack: 0.7, slideTo: 571 });
+        this.tone(1280, t, w, { type: 'triangle', gain: 0.012, attack: 0.7, slideTo: 1120 });
         break;
       }
       case 'taiko':

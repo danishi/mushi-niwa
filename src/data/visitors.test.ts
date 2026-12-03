@@ -136,4 +136,23 @@ describe('garden visitors', () => {
     expect(VISITORS.iraga.larvaFacts![0]).toMatch(/さわらないで/);
     expect(VISITORS.iraga.facts.join('')).toMatch(/おとなには どくは ない/);
   });
+  it('adds a mosquito and a fly whose larvae live only in the zukan', () => {
+    // ヒトスジシマカは 昼の 空中で「ぷーん」。ヒロズキンバエは 上の 段に とんで 来て とまる
+    expect(VISITORS.hitosujishimaka).toMatchObject({ where: 'air', react: 'fly', flier: true, time: 'day', call: 'whine' });
+    expect(VISITORS.hirozukinbae).toMatchObject({ where: 'ground', react: 'fly', flier: true, time: 'day' });
+    for (const id of ['hitosujishimaka', 'hirozukinbae'] as const) {
+      // 日本に すむ 昆虫で、さわって 危ない 虫では ない
+      expect(VISITORS[id].abroad).toBeUndefined();
+      expect(VISITORS[id].notInsect).toBeUndefined();
+      expect(VISITORS[id].safety).toBeUndefined();
+      expect(VISITORS[id].caution).toBeTruthy();
+      expect(visitorsAt(false)).toContain(id);
+      expect(visitorsAt(true)).not.toContain(id);
+    }
+    // 血を 吸うのは メスだけ。幼虫は ボウフラ と ウジ
+    expect(VISITORS.hitosujishimaka.facts[0]).toMatch(/メスだけ/);
+    expect(VISITORS.hitosujishimaka.larvaFacts![0]).toMatch(/ボウフラ/);
+    expect(VISITORS.hirozukinbae.larvaFacts![0]).toMatch(/ウジ/);
+    expect(VISITORS.hirozukinbae.facts.join('')).toMatch(/すりすり/);
+  });
 });

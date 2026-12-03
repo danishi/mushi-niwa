@@ -16,9 +16,9 @@ const SPECIES = {
   kabutomushi: 3, namiageha: 4, suzumushi: 2, nanahoshi: 4, kaiko: 4, miidera: 1, marukubi: 1, ookamakiri: 3, tobizumukade: 2,
   madarasasori: 2, gomadara: 3, ookuwagata: 3, nokogiri: 3, oomurasaki: 4, nanafushi: 3, usubakagerou: 3, gengorou: 3,
 };
-const GUESTS = ['shiokara', 'monshiro', 'tonosama', 'dangomushi', 'aburazemi', 'akiakane', 'kanabun', 'kurooari', 'shouryou', 'hotaru', 'enmakorogi', 'jorougumo', 'katatsumuri', 'oniyanma', 'hakiriari', 'oosuzumebachi', 'guntaiari', 'hiari', 'sashihariari', 'burudogguari', 'seakagokegumo', 'oomukade', 'kurodokushibogumo', 'kabakikomachigumo', 'ruburon', 'tarantula', 'herakuresu', 'ooenmahanmyou', 'mimizu', 'ashidakagumo', 'tamamushi', 'konohamushi', 'amagaeru', 'miyamakuwagata', 'minminzemi', 'mitsubachi', 'afurikamitsubachi', 'kirigirisu', 'gohonzuno', 'oosukashiba', 'yonagunisan', 'iraga'];
+const GUESTS = ['shiokara', 'monshiro', 'tonosama', 'dangomushi', 'aburazemi', 'akiakane', 'kanabun', 'kurooari', 'shouryou', 'hotaru', 'enmakorogi', 'jorougumo', 'katatsumuri', 'oniyanma', 'hakiriari', 'oosuzumebachi', 'guntaiari', 'hiari', 'sashihariari', 'burudogguari', 'seakagokegumo', 'oomukade', 'kurodokushibogumo', 'kabakikomachigumo', 'ruburon', 'tarantula', 'herakuresu', 'ooenmahanmyou', 'mimizu', 'ashidakagumo', 'tamamushi', 'konohamushi', 'amagaeru', 'miyamakuwagata', 'minminzemi', 'mitsubachi', 'afurikamitsubachi', 'kirigirisu', 'gohonzuno', 'oosukashiba', 'yonagunisan', 'iraga', 'hitosujishimaka', 'hirozukinbae'];
 
-const LARVAE = ['oosukashiba', 'yonagunisan', 'iraga'];
+const LARVAE = ['oosukashiba', 'yonagunisan', 'iraga', 'hitosujishimaka', 'hirozukinbae'];
 
 const vw = big ? 860 : 560;
 const vh = Math.round((vw * 760) / 560);
@@ -66,7 +66,7 @@ if (guests.length) {
     await shot(`guest-${id}`);
   }
 }
-// ガの 幼虫（ずかんでだけ 見られる）：guest:id:larva、または guests で ぜんぶ
+// ガ・蚊・ハエの 幼虫（ずかんでだけ 見られる）：guest:id:larva、または guests で ぜんぶ
 const larvae = LARVAE.filter((id) => !only || only.includes('guests') || only.includes(`guest:${id}:larva`));
 if (larvae.length) {
   await page.evaluate(() => {

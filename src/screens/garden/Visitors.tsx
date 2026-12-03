@@ -56,8 +56,12 @@ const SWAYERS = new Set<VisitorId>(['konohamushi']);
 const WING_SHOWERS = new Set<VisitorId>(['yonagunisan']);
 /** 何びきかの 群れで 来る 子（当たり判定を 大きく する） */
 const SWARMS = new Set<VisitorId>(['afurikamitsubachi']);
+/** 上の 段に とんで 来て とまり、とんで 帰る 子（ハエ） */
+const LANDERS = new Set<VisitorId>(['hirozukinbae']);
+/** 空中で こまかく 向きを かえながら ふらふら 飛ぶ 子（蚊） */
+const JITTERY = new Set<VisitorId>(['hitosujishimaka']);
 /** 鳴く 間隔（秒） */
-const CALL_GAP: Record<NonNullable<VisitorDef['call']>, number> = { cicada: 7, minmin: 8, chirp: 4.5, croak: 5, gichon: 4 };
+const CALL_GAP: Record<NonNullable<VisitorDef['call']>, number> = { cicada: 7, minmin: 8, chirp: 4.5, croak: 5, gichon: 4, whine: 6 };
 
 function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void }) {
   const def = VISITORS[id];
@@ -68,18 +72,22 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
   const gestures = useRef(new GestureRunner());
   const home = useMemo(() => new THREE.Vector3(...at), [at]);
   // 来る 方向（画面の 外がわから）
+  const lander = LANDERS.has(id);
   const from = useMemo(() => {
     const side = at[0] >= 0 ? 1 : -1;
+    // ハエは 上の 段へ 空から おりて くる
+    if (lander) return home.clone().add(new THREE.Vector3(side * 3, 1.8, 1));
     // カタツムリ・ミミズは ゆっくりなので ちかくから
     if (def.where === 'ground') return home.clone().add(new THREE.Vector3(side * (CRAWLERS.has(id) ? 0.45 : 1.1), 0, 0));
     // クモは 上から 糸で おりてくる。木に のぼる アリは 奥の 板の 上の はしから 歩いて おりる
     if (!def.flier) return home.clone().add(new THREE.Vector3(0, id === 'jorougumo' ? 1.0 : 0.5, 0));
     return home.clone().add(new THREE.Vector3(side * 5, 1.5, 1));
-  }, [home, def.where, def.flier, at, id]);
+  }, [home, def.where, def.flier, at, id, lander]);
   const away = useMemo(() => {
+    if (lander) return from.clone().add(new THREE.Vector3(0, 1, -1));
     if (def.where === 'ground' || !def.flier) return from.clone();
     return from.clone().add(new THREE.Vector3(0, 2, -1));
-  }, [from, def.where, def.flier]);
+  }, [from, def.where, def.flier, lander]);
   const lastBuzz = useRef(0);
   // 奥の 板を 歩いて のぼりおりする 子（サシハリアリ：木の みきの つもり）は 進む 向きへ 頭を むける
   const climber = def.where === 'post' && !def.flier && id !== 'jorougumo';
@@ -95,7 +103,7 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
     const s = st.current;
     a.t += dt;
     s.t += dt;
-    const flier = def.flier && def.where !== 'ground';
+    const flier = def.flier && (def.where !== 'ground' || lander);
     a.startle = Math.max(0, a.startle - dt * 1.3);
     // とまって いる 間は、ときどき 触角や 前あしの 手入れを したり、まわりを 見回したり する
     gestures.current.update(dt, a, def.where === 'air' ? NO_GESTURES : REST_GESTURES, s.phase === 'stay' && a.walk === 0 && a.sing === 0 && a.flap === 0);
@@ -125,7 +133,14 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
         // オニヤンマは 同じ ところを 行ったり来たり（パトロール）
         const patrol = id === 'oniyanma' ? Math.sin(s.t * 0.55) * 0.55 : 0;
         g.position.set(home.x + Math.sin(a.t * 0.9) * wob * 2 + patrol, home.y + Math.sin(a.t * 2.1) * wob, home.z + Math.cos(a.t * 0.7) * wob);
+        // 蚊は こまかく 上下・左右に ふらふら（いくつかの はやさの ゆれを かさねる）
+        if (JITTERY.has(id)) g.position.add(new THREE.Vector3(Math.sin(a.t * 3.1) * 0.12 + Math.sin(a.t * 7.3) * 0.04, Math.sin(a.t * 4.7) * 0.08 + Math.sin(a.t * 11) * 0.025, Math.cos(a.t * 2.3) * 0.08));
         a.flap = soft ? 0.6 + Math.sin(a.t * 0.5) * 0.4 : 1;
+        // 蚊の はおと「ぷーん」
+        if (def.call && a.t - lastBuzz.current > CALL_GAP[def.call]) {
+          lastBuzz.current = a.t;
+          audio.play(def.call);
+        }
       } else if (def.where === 'post') {
         a.flap = 0;
         // セミは ときどき 鳴く
@@ -211,6 +226,9 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
         if (dx * dx + dz * dz > 0.0004) g.rotation.y = THREE.MathUtils.damp(g.rotation.y, Math.atan2(dx, dz), 6, dt);
       } else if (id === 'guntaiari' || id === 'mimizu') {
         // 行列は 来た ときの 向きの まま 横切りつづける。ミミズも 横を むいた まま（長い からだが よく 見える）
+      } else if (JITTERY.has(id)) {
+        // 蚊は ちょこちょこ 向きを かえる
+        g.rotation.y = THREE.MathUtils.damp(g.rotation.y, Math.sin(a.t * 1.7) * 1.1 + Math.sin(a.t * 4.1) * 0.4, 4, dt);
       } else if (id === 'oniyanma') {
         // パトロールの 進む 向きへ むきを かえる
         g.rotation.y = THREE.MathUtils.damp(g.rotation.y, Math.cos(s.t * 0.55) >= 0 ? Math.PI / 2 : -Math.PI / 2, 3, dt);

@@ -78,6 +78,9 @@ export const VISITOR_RACE: Record<VisitorId, RacerTraits | null> = {
   mitsubachi: { style: 'fly', nectar: true },
   afurikamitsubachi: { style: 'fly', nectar: true },
   oosuzumebachi: { style: 'fly' },
+  // 蚊も ハエも ふだんは 花の みつを すう
+  hitosujishimaka: { style: 'fly', nectar: true },
+  hirozukinbae: { style: 'fly', nectar: true },
   kurooari: { style: 'walk' },
   hiari: { style: 'walk' },
   hakiriari: { style: 'walk' },
