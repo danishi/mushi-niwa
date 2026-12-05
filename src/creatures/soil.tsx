@@ -236,7 +236,8 @@ export function Dangomushi({ anim }: { anim: AnimRef }) {
     const C = core.current;
     if (C) {
       C.visible = k > 0.2;
-      if (C.visible) {
+      if (!C.visible) C.scale.setScalar(1e-4);
+      else {
         const r = 1 / kappa;
         const g = smooth((k - 0.2) / 0.5);
         C.position.set(0, base - r, MID_Z);
@@ -311,7 +312,8 @@ export function Dangomushi({ anim }: { anim: AnimRef }) {
             : null}
         </group>
       ))}
-      <mesh ref={core} geometry={GEO.sphere()} material={shell} visible={false} />
+      {/* かくして いる 間も 大きさを 測る 箱に 入るので、はじめは ごく 小さく して おく（大きさ 1 の ままだと 体の 何十倍もの 箱に なり、ずかん・レースで 豆つぶに なった） */}
+      <mesh ref={core} geometry={GEO.sphere()} material={shell} visible={false} scale={1e-4} />
       <instancedMesh ref={legs} args={[dangoLegGeo(), legMat, 14]} frustumCulled={false} />
     </group>
   );

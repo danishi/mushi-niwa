@@ -6,7 +6,7 @@ import { GEO, mat, sharedGeo, SURF, type MatOpts } from '../three/materials';
 import { grainBump, monshiroWing, veinWing, paint, ringPaint, striaeNormal } from '../three/textures';
 import { newAnim, type CreatureAnim } from './anim';
 import { M, useBodyMotion } from './common';
-import { mergedGeo, shapeGeo, shapedTube, shellGeo as loftShell, taperedTube, abdomenY, abdomenZ, bodyGeo, saddleGeo, shieldGeo, elytronHalf, spiderAbdomen, spiderLeg } from './geom';
+import { loft, mergedGeo, shapeGeo, shapedTube, shellGeo as loftShell, abdomenY, abdomenZ, bodyGeo, saddleGeo, shieldGeo, elytronHalf, spiderAbdomen, spiderLeg } from './geom';
 import { Antenna, CompoundEye, JumpLeg, Leg, LiteContext, Part, type AntennaKind, type JumpLegSpec, type LegSpec } from './parts';
 import { Ashidakagumo, Gohonzuno, Herakuresu, Kabakikomachigumo, Kurodokushibogumo, Ooenmahanmyou, Ruburon, Tarantula } from './exotics';
 import { GiantCentipede } from './predators';
@@ -606,56 +606,231 @@ export function Jorougumo({ anim }: { anim: AnimRef }) {
 
 /* ───────────── カタツムリ（ウスカワマイマイ） ───────────── */
 
-function shellGeo() {
-  return sharedGeoLocal('snailShell', () => {
-    // からの くち（大きい）から てっぺん（小さい）へ、うずまきに そって 細くなる 管
-    const pts: THREE.Vector3[] = [];
-    const N = 48;
-    for (let i = 0; i < N; i++) {
-      const t = i / (N - 1);
-      const ang = t * Math.PI * 4.4;
-      const r = 0.085 * Math.exp(-1.9 * t);
-      pts.push(new THREE.Vector3(t * 0.04, Math.sin(ang) * r, -Math.cos(ang) * r));
+/**
+ * から：ひくい 円すい形の 右まき（てっぺんを 上に して 口が 右）。4 巻き ほどで、1 巻きごとに 太さが 2 倍。
+ * うずの 中心の 軸に そって 少しずつ 下がりながら ひろがる 管（helicospiral）。となりの 巻きと かさなる 線が ぬいめ（縫合）に なる。
+ * からの 局所座標：軸が +Y、口は +X がわで +Z を むく。
+ */
+const SNAIL_TURNS = 4.1;
+const SNAIL_RA = 0.056;
+function snailShellPoint(t: number, v: number, out: THREE.Vector3) {
+  const th = t * SNAIL_TURNS * Math.PI * 2;
+  const R = SNAIL_RA * 2 ** ((t - 1) * SNAIL_TURNS);
+  const cx = Math.cos(th);
+  const cz = -Math.sin(th);
+  // 管の 太さ（外がわ・上下）。口の ちかくで すこし ひろがる
+  const flare = 1 + 0.08 * THREE.MathUtils.smoothstep(t, 0.93, 1);
+  const rr = R * 0.94 * flare;
+  const ry = R * 0.98 * flare;
+  const yc = -R * 1.25;
+  // 断面：v = 0 が 外がわ（周縁）、0.25 が 上、0.5 が 軸がわ、0.75 が 下
+  const a = v * Math.PI * 2;
+  const ca = Math.cos(a);
+  const sa = Math.sin(a);
+  const r = R + rr * ca;
+  return out.set(r * cx, yc + ry * sa, r * cz);
+}
+
+function snailShellGeo() {
+  return sharedGeoLocal('snailShell2', () => {
+    const NU = 160;
+    const NV = 28;
+    const pos = new Float32Array((NU + 1) * (NV + 1) * 3);
+    const uv = new Float32Array((NU + 1) * (NV + 1) * 2);
+    const p = new THREE.Vector3();
+    for (let i = 0; i <= NU; i++) {
+      // てっぺんの 近くは 細かく
+      const t = 0.02 + 0.98 * Math.sqrt(i / NU);
+      for (let j = 0; j <= NV; j++) {
+        const v = j / NV;
+        snailShellPoint(t, v, p);
+        const k = i * (NV + 1) + j;
+        pos.set([p.x, p.y, p.z], k * 3);
+        uv.set([t, v], k * 2);
+      }
     }
-    const g = taperedTube(pts, 0.06, 0.006, 96, 14);
+    const idx: number[] = [];
+    for (let i = 0; i < NU; i++)
+      for (let j = 0; j < NV; j++) {
+        const a = i * (NV + 1) + j;
+        const b = a + NV + 1;
+        idx.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(idx);
     g.computeVertexNormals();
-    return g;
+    // てっぺん（いちばん 細い 輪）を まるく ふさぐ
+    const cap = new THREE.SphereGeometry(1, 10, 8);
+    const R0 = SNAIL_RA * 2 ** ((0.02 - 1) * SNAIL_TURNS);
+    const th0 = 0.02 * SNAIL_TURNS * Math.PI * 2;
+    cap.scale(R0 * 1.4, R0 * 1.1, R0 * 1.4);
+    cap.translate(R0 * Math.cos(th0) * 0.5, -R0 * 1.25, -R0 * Math.sin(th0) * 0.5);
+    return mergedGeo('snailShellMerged', () => [g, cap]);
   });
 }
 
+/** からの もよう：うすい あめ色。成長線（巻きに 直角の こまかい すじ）、てっぺんは 濃く、周縁に うすい 帯 */
+function snailShellMap() {
+  return paint('snailShell3', 512, (g, s) => {
+    const img = g.createImageData(s, s);
+    const base = new THREE.Color('#cfa052');
+    const light = new THREE.Color('#ead08a');
+    const dark = new THREE.Color('#6e4418');
+    const c = new THREE.Color();
+    // 成長線は 太さ・こさを ばらつかせる
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const lines = new Float32Array(s);
+    for (let x = 0; x < s; x++) lines[x] = rnd();
+    for (let y = 0; y < s; y++) {
+      const v = 1 - (y + 0.5) / s;
+      for (let x = 0; x < s; x++) {
+        const t = (x + 0.5) / s;
+        c.copy(base).lerp(light, 0.35 + 0.25 * Math.sin(v * Math.PI * 2));
+        // てっぺん（はじめの 巻き）は こい ちゃいろ
+        c.lerp(dark, 0.55 * (1 - THREE.MathUtils.smoothstep(t, 0.05, 0.45)));
+        // 周縁の うすい 帯
+        const band = Math.exp(-((((v > 0.5 ? v - 1 : v) - 0.02) / 0.035) ** 2));
+        c.lerp(dark, 0.35 * band);
+        // 成長線
+        const ln = lines[x]!;
+        if (ln > 0.82) c.multiplyScalar(1 - (ln - 0.82) * 0.5);
+        else if (ln < 0.06) c.lerp(light, 0.25);
+        const k = (y * s + x) * 4;
+        img.data[k] = c.r * 255;
+        img.data[k + 1] = c.g * 255;
+        img.data[k + 2] = c.b * 255;
+        img.data[k + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+  });
+}
+
+/** からだ（あし）：うしろは 細く とがった しっぽ、まえは もちあがった 頭。うらは 平らな はう 面 */
+const SNAIL_HEAD_Z = 0.165;
+const snailBodyGeo = () =>
+  loft(
+    'snailBody',
+    [
+      { z: -0.19, w: 0, top: 0.007, bottom: 0.001 },
+      { z: -0.178, w: 0.011, top: 0.014, bottom: 0, nb: 5 },
+      { z: -0.135, w: 0.021, top: 0.026, bottom: 0, nt: 1.8, nb: 6 },
+      { z: -0.08, w: 0.03, top: 0.038, bottom: 0, nt: 2, nb: 7 },
+      { z: 0.0, w: 0.035, top: 0.046, bottom: 0, nt: 2.2, nb: 7 },
+      { z: 0.07, w: 0.034, top: 0.052, bottom: 0, nt: 2.2, nb: 7 },
+      { z: 0.125, w: 0.029, top: 0.063, bottom: 0.001, nt: 2.2, nb: 5 },
+      { z: 0.158, w: 0.025, top: 0.068, bottom: 0.006, nb: 3 },
+      { z: 0.18, w: 0.017, top: 0.062, bottom: 0.014 },
+      { z: 0.19, w: 0, top: 0.048, bottom: 0.03 },
+    ],
+    {
+      rings: 64,
+      radial: 32,
+      // しっぽの せなかの かど（キール）と、はう 面の ふちの すこし 張りだした へり
+      displace: (p, u) => {
+        const top = Math.cos((u - 0.5) * Math.PI * 2);
+        if (p.z < -0.06 && top > 0.9) p.y += (top - 0.9) * 0.05 * THREE.MathUtils.smoothstep(-p.z, 0.06, 0.15);
+        if (p.y < 0.006 && p.z < 0.15) p.x *= 1.06;
+      },
+    },
+  );
+
+/** からだの もよう：うすい はいいろがかった ちゃいろ。せなかに こい すじ、はう 面の へりは うすい */
+function snailSkinMap() {
+  return paint('snailSkin2', 128, (g, s) => {
+    const img = g.createImageData(s, s);
+    const c = new THREE.Color();
+    for (let y = 0; y < s; y++)
+      for (let x = 0; x < s; x++) {
+        const u = (x + 0.5) / s;
+        const v = 1 - (y + 0.5) / s;
+        const th = -Math.PI / 2 + Math.PI * 2 * u;
+        const up = Math.sin(th);
+        c.set('#c4b294');
+        // せなかは すこし こい
+        c.lerp(new THREE.Color('#928168'), 0.6 * THREE.MathUtils.smoothstep(up, 0.2, 0.95));
+        // 頭から 首の せなかの こい すじ（2 本）
+        const side = Math.cos(th);
+        if (v > 0.62 && up > 0.6) c.lerp(new THREE.Color('#5e5242'), 0.55 * Math.exp(-(((Math.abs(side) - 0.28) / 0.1) ** 2)));
+        // うらと へりは 白っぽい
+        c.lerp(new THREE.Color('#e2dacb'), THREE.MathUtils.smoothstep(-up, 0.1, 0.5));
+        const k = (y * s + x) * 4;
+        img.data[k] = c.r * 255;
+        img.data[k + 1] = c.g * 255;
+        img.data[k + 2] = c.b * 255;
+        img.data[k + 3] = 255;
+      }
+    g.putImageData(img, 0, 0);
+  });
+}
+
+/** 大触角（先に 目）と 小触角。つけねが 原点で +Z へ のびる */
+const snailEyeStalkGeo = () => mergedGeo('snailEyeStalk', () => [shapedTube([[0, 0, 0], [0, 0.012, 0.024], [0, 0.03, 0.05], [0, 0.05, 0.07]], (t) => { const r = THREE.MathUtils.lerp(0.0062, 0.0036, t); return [r, r]; }, 14, 10)]);
+const snailFeelerGeo = () => mergedGeo('snailFeeler', () => [shapedTube([[0, 0, 0], [0, -0.004, 0.01], [0, -0.01, 0.02]], (t) => { const r = THREE.MathUtils.lerp(0.0048, 0.003, t); return [r, r]; }, 8, 8)]);
+const SNAIL_STALK_TIP: [number, number, number] = [0, 0.05, 0.07];
+
 export function Katatsumuri({ anim }: { anim: AnimRef }) {
   const bodyRef = useRef<THREE.Group>(null);
-  const eyes = useRef<THREE.Group>(null);
-  const skin = useMemo(() => ({ roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.2, bumpMap: grainBump(77, 64), bumpScale: 0.6 }), []);
+  const stalks = useRef<Array<THREE.Group | null>>([]);
+  const feelers = useRef<Array<THREE.Group | null>>([]);
+  const skin = useMemo<MatOpts>(() => ({ roughness: 0.3, clearcoat: 0.85, clearcoatRoughness: 0.2, map: snailSkinMap(), bumpMap: grainBump(77, 96), bumpScale: 0.9 }), []);
+  const shell = useMemo(
+    // うすい からは 光が すける。translucent（白っぽく 光る）だと 色が ぬけるので、あたたかい sheen だけ のせる
+    () => mat('#ffffff', { map: snailShellMap(), roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.2, sheen: 0.35, sheenColor: '#ffd89a', side: THREE.DoubleSide }),
+    [],
+  );
   useFrame(() => {
     const a = anim.current;
-    // spray: からに ひっこむ
+    // spray: からに ひっこむ（触角を まきこんで、頭から ちぢむ）
     const k = a.spray;
     if (bodyRef.current) {
-      bodyRef.current.scale.set(1, 1 - k * 0.4, 1 - k * 0.75);
-      bodyRef.current.position.z = -k * 0.06;
+      const crawl = Math.sin(a.t * 2.2) * 0.025 * a.walk;
+      bodyRef.current.scale.set(1, 1 - k * 0.35, (1 - k * 0.7) * (1 + crawl));
+      bodyRef.current.position.z = -k * 0.05;
     }
-    if (eyes.current) eyes.current.scale.setScalar(Math.max(0.01, 1 - k) * (1 + Math.sin(a.t * 0.9) * 0.05));
+    stalks.current.forEach((g, i) => {
+      if (!g) return;
+      const s = i === 0 ? 1 : -1;
+      // 大触角は ゆっくり べつべつに ゆれて あたりを さぐる
+      g.rotation.set(-0.15 + Math.sin(a.t * 0.8 + i * 1.7) * 0.12 - a.startle * 0.6, s * (0.32 + Math.sin(a.t * 0.6 + i) * 0.1), 0);
+      g.scale.setScalar(Math.max(0.01, (1 - k) * (1 - a.startle * 0.5)));
+    });
+    feelers.current.forEach((g, i) => {
+      if (!g) return;
+      const s = i === 0 ? 1 : -1;
+      g.rotation.set(0.25 + Math.sin(a.t * 1.6 + i) * 0.15, s * 0.5, 0);
+      g.scale.setScalar(Math.max(0.01, 1 - k));
+    });
   });
   return (
     <group>
       <group ref={bodyRef}>
-        {/* やわらかい からだ（あしで すべるように すすむ） */}
-        <Part geometry={GEO.capsule()} color="#b8a88a" surface={skin} position={[0, 0.02, 0.02]} rotation={[Math.PI / 2, 0, 0]} scale={[0.04, 0.2, 0.025]} castShadow />
-        <M color="#b8a88a" surface={skin} position={[0, 0.045, 0.12]} scale={[0.035, 0.03, 0.04]} />
-        {/* 長い 2 本（先に 目）と 短い 2 本の つの */}
-        <group ref={eyes} position={[0, 0.06, 0.14]}>
-          {[1, -1].map((s) => (
-            <group key={s}>
-              <M geo={GEO.cylinder()} color="#a8987a" surface={skin} position={[s * 0.015, 0.04, 0.02]} rotation={[0.5, 0, -s * 0.25]} scale={[0.006, 0.09, 0.006]} />
-              <M color="#3a3226" position={[s * 0.027, 0.083, 0.045]} scale={0.009} />
-              <M geo={GEO.cylinder()} color="#a8987a" surface={skin} position={[s * 0.012, 0.0, 0.035]} rotation={[1.2, 0, -s * 0.4]} scale={[0.005, 0.03, 0.005]} />
-            </group>
-          ))}
-        </group>
+        <Part geometry={snailBodyGeo()} color="#ffffff" surface={skin} castShadow />
+        {/* 大触角 2 本（先に 黒い 目）と 小触角 2 本 */}
+        {[1, -1].map((s, i) => (
+          <group key={s} ref={(g) => void (stalks.current[i] = g)} position={[s * 0.011, 0.062, SNAIL_HEAD_Z]}>
+            <Part geometry={snailEyeStalkGeo()} color="#b8a688" surface={skin} />
+            <M color="#b8a688" surface={skin} position={SNAIL_STALK_TIP} scale={0.0062} />
+            <M color="#1e1a16" surface={{ roughness: 0.15, clearcoat: 1 }} position={[SNAIL_STALK_TIP[0], SNAIL_STALK_TIP[1] + 0.002, SNAIL_STALK_TIP[2] + 0.0035]} scale={0.0032} />
+          </group>
+        ))}
+        {[1, -1].map((s, i) => (
+          <group key={s} ref={(g) => void (feelers.current[i] = g)} position={[s * 0.012, 0.036, 0.183]}>
+            <Part geometry={snailFeelerGeo()} color="#b8a688" surface={skin} />
+          </group>
+        ))}
       </group>
-      {/* から：うすい きいろっぽい ちゃいろ */}
-      <mesh geometry={shellGeo()} material={mat('#c9a565', { roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.25, translucent: true })} position={[0, 0.1, -0.03]} castShadow />
+      {/* から：右まき。まき軸を からだの 左・すこし 上へ ねかせ（横から 見ると うずが 見える）、
+          口を 前に むけて からだの 上（右より）に のせる。口は 外套膜（からだの ふち）で ふさがる */}
+      <group position={[0.03, 0.127, -0.04]} rotation={[-0.35, 0, 0]}>
+        <group rotation={[-0.3, 0, -1.1]}>
+          <mesh geometry={snailShellGeo()} material={shell} rotation={[0, 3.77, 0]} scale={[-1, 1, 1]} castShadow />
+        </group>
+        <M color="#8f7f66" surface={{ roughness: 0.35, clearcoat: 0.7, bumpMap: grainBump(77, 96), bumpScale: 0.6 }} position={[-0.037, -0.076, 0.014]} rotation={[-0.08, 0, 0]} scale={[0.05, 0.052, 0.014]} />
+      </group>
     </group>
   );
 }

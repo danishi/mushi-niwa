@@ -1094,11 +1094,13 @@ ruby rt {
   text-align: center;
   line-height: 1.3;
   word-break: keep-all;
-  animation: callout-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  /* 終わった あとは もとの 見た目と 同じなので 状態を のこさない（both / forwards だと iOS で
+     合成レイヤーが のこり、消した あとも 画面に 残像が 出る ことが あった） */
+  animation: callout-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
 }
 
 .battle-callout.intro {
-  animation: callout-pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both, callout-throb 0.8s ease-in-out 0.6s infinite alternate;
+  animation: callout-pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) backwards, callout-throb 0.8s ease-in-out 0.6s infinite alternate;
 }
 
 .battle-callout.tone-start {
@@ -1113,7 +1115,7 @@ ruby rt {
 }
 .battle-callout.tone-tell {
   background: #e5533d;
-  animation: callout-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both, callout-throb 0.3s ease-in-out 0.45s infinite alternate;
+  animation: callout-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) backwards, callout-throb 0.3s ease-in-out 0.45s infinite alternate;
 }
 .battle-callout.tone-brace {
   background: #2a6fb0;
@@ -2725,7 +2727,7 @@ ruby rt {
   font-weight: 900;
   color: #e5533d;
   pointer-events: none;
-  animation: callout-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation: callout-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
 }
 
 .race-callout {

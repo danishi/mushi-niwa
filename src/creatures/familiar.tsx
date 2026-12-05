@@ -316,83 +316,190 @@ export function Konohamushi({ anim }: { anim: AnimRef }) {
 
 /* ───────────── ニホンアマガエル ───────────── */
 
-/** からだ（頭と 胴が ひとつづき）：はばの ひろい 平たい 頭と、まるい せなか */
-const frogBodyGeo = () =>
-  loft(
-    'frogBody',
-    [
-      { z: -0.125, w: 0, top: 0.07, bottom: 0.04 },
-      { z: -0.115, w: 0.04, top: 0.09, bottom: 0.022 },
-      { z: -0.07, w: 0.068, top: 0.118, bottom: 0.012, nt: 2.2, nb: 2.4 },
-      { z: -0.01, w: 0.074, top: 0.128, bottom: 0.014, nt: 2.2, nb: 2.4 },
-      { z: 0.045, w: 0.072, top: 0.124, bottom: 0.02, nt: 2.3, nb: 2.4 },
-      { z: 0.09, w: 0.064, top: 0.11, bottom: 0.03, nt: 2.4 },
-      { z: 0.12, w: 0.046, top: 0.094, bottom: 0.038 },
-      { z: 0.138, w: 0.024, top: 0.08, bottom: 0.046 },
-      { z: 0.145, w: 0, top: 0.066, bottom: 0.058 },
-    ],
-    { rings: 40, radial: 36 },
-  );
+/** からだ（頭と 胴が ひとつづき）。すわった すがた：前あしで 胸を もちあげ、おしりは 低い。頭は はばが ひろく 平たく、はなの 先は まるい */
+const FROG_Z0 = -0.135;
+const FROG_Z1 = 0.146;
+const FROG_SECTIONS = [
+  { z: FROG_Z0, w: 0, top: 0.06, bottom: 0.03 },
+  { z: -0.132, w: 0.026, top: 0.07, bottom: 0.02 },
+  { z: -0.12, w: 0.042, top: 0.082, bottom: 0.014, nt: 2.2, nb: 2.2 },
+  { z: -0.09, w: 0.056, top: 0.097, bottom: 0.011, nt: 2.4, nb: 2.2 },
+  { z: -0.04, w: 0.07, top: 0.111, bottom: 0.015, nt: 2.6, nb: 2.2 },
+  { z: 0.01, w: 0.075, top: 0.119, bottom: 0.024, nt: 2.7, nb: 2.2 },
+  { z: 0.05, w: 0.074, top: 0.122, bottom: 0.034, nt: 2.9, nb: 2.3 },
+  { z: 0.09, w: 0.064, top: 0.116, bottom: 0.044, nt: 2.9, nb: 2.4 },
+  { z: 0.12, w: 0.046, top: 0.104, bottom: 0.052, nt: 2.6, nb: 2.4 },
+  { z: 0.138, w: 0.024, top: 0.093, bottom: 0.06 },
+  { z: FROG_Z1, w: 0, top: 0.082, bottom: 0.07 },
+];
 
-/** 背は 明るい みどり、おなかは 白。はなの 先から 目を とおって 鼓膜の うしろまで こげちゃの すじ */
+/** 目の すじの 中心の 高さ（断面の 角度。0 が 横、π/2 が せなか）。はなの あな → 目 → 鼓膜 → かた */
+const FROG_STRIPE: Array<[number, number]> = [
+  [FROG_Z1, 1.0],
+  [0.125, 0.98],
+  [0.09, 0.8],
+  [0.06, 0.6],
+  [0.03, 0.4],
+  [0.0, 0.24],
+  [-0.05, 0.08],
+];
+function frogStripeAt(z: number) {
+  const P = FROG_STRIPE;
+  if (z >= P[0]![0]) return P[0]![1];
+  for (let i = 0; i < P.length - 1; i++) {
+    const [z0, e0] = P[i]!;
+    const [z1, e1] = P[i + 1]!;
+    if (z <= z0 && z >= z1) return THREE.MathUtils.lerp(e1, e0, (z - z1) / (z0 - z1));
+  }
+  return P[P.length - 1]![1];
+}
+/** うわくちびるの 白い 線の 高さ（口の 線の すぐ 上。はなの 先へ すこし 上がる） */
+const frogLipAt = (z: number) => 0.02 + Math.max(0, z - 0.09) * 3;
+
+const frogBodyGeo = () =>
+  loft('frogBody2', FROG_SECTIONS, {
+    rings: 56,
+    radial: 48,
+    // 口の 線：頭の 横を はなの 先から 鼓膜の 下まで うすい みぞ
+    displace: (p, u) => {
+      if (p.z < 0.02) return;
+      const th = -Math.PI / 2 + Math.PI * 2 * u;
+      const elev = Math.asin(Math.sin(th));
+      const d = elev - (frogLipAt(p.z) - 0.06);
+      const g = Math.exp(-((d / 0.03) ** 2)) * THREE.MathUtils.smoothstep(p.z, 0.02, 0.06);
+      p.x *= 1 - 0.035 * g;
+      p.y -= 0.0012 * g;
+    },
+  });
+
+/** 背は あざやかな みどり、わきは すこし 黄みがかり、おなかは 白。はなの 先から 目・鼓膜を とおって かたまで こげちゃの すじ。
+ *  ロフトの UV（u = 断面の 角度、v = 軸方向。両はしが こまかい コサイン間隔）から 体の 位置を もとめて 1 画素ずつ ぬる */
 function frogSkin() {
-  return paint('frogSkin', 256, (g, s) => {
-    for (let x = 0; x < s; x++) {
-      const u = (x + 0.5) / s;
-      // u = 0 / 1 が おなかの まん中、0.5 が せなかの まん中
-      const belly = near(Math.min(u, 1 - u), 0.15, 0.21);
-      const c = new THREE.Color('#5fb83a').lerp(new THREE.Color('#78c848'), near(Math.abs(u - 0.5), 0, 0.2)).lerp(new THREE.Color('#efeed8'), belly);
-      g.fillStyle = `#${c.getHexString()}`;
-      g.fillRect(x, 0, 1, s);
+  return paint('frogSkin2', 512, (g, s) => {
+    const img = g.createImageData(s, s);
+    const back = new THREE.Color('#66bd3e');
+    const top = new THREE.Color('#7acb4a');
+    const flank = new THREE.Color('#93cf56');
+    const belly = new THREE.Color('#efedd8');
+    const stripe = new THREE.Color('#4d3a26');
+    const lip = new THREE.Color('#f2f0dc');
+    const c = new THREE.Color();
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let y = 0; y < s; y++) {
+      const v = 1 - (y + 0.5) / s;
+      const z = FROG_Z0 + (FROG_Z1 - FROG_Z0) * (0.5 - 0.5 * Math.cos(Math.PI * v));
+      const E = frogStripeAt(z);
+      // すじは はなの あな（はなの 先の すこし 手前）から かたの うしろまで
+      const fade = THREE.MathUtils.smoothstep(z, -0.035, 0.01) * (1 - THREE.MathUtils.smoothstep(z, 0.128, 0.138));
+      for (let x = 0; x < s; x++) {
+        const u = (x + 0.5) / s;
+        const th = -Math.PI / 2 + Math.PI * 2 * u;
+        const elev = Math.asin(Math.sin(th));
+        c.copy(flank).lerp(back, THREE.MathUtils.smoothstep(elev, 0.1, 0.6)).lerp(top, THREE.MathUtils.smoothstep(elev, 1.0, 1.5) * 0.6);
+        // ごく こまかい 色むら
+        c.multiplyScalar(0.96 + rnd() * 0.06);
+        c.lerp(belly, THREE.MathUtils.smoothstep(-elev, 0.12, 0.38));
+        // 目の すじ（ふちは やわらかく）
+        const ds = Math.abs(elev - E);
+        c.lerp(stripe, (1 - THREE.MathUtils.smoothstep(ds, 0.1, 0.16)) * fade * 0.92);
+        // すじの 下の 白い うわくちびる
+        if (z > 0.015) {
+          const dl = Math.abs(elev - frogLipAt(z));
+          c.lerp(lip, (1 - THREE.MathUtils.smoothstep(dl, 0.015, 0.035)) * 0.7 * THREE.MathUtils.smoothstep(z, 0.015, 0.05));
+        }
+        const k = (y * s + x) * 4;
+        img.data[k] = c.r * 255;
+        img.data[k + 1] = c.g * 255;
+        img.data[k + 2] = c.b * 255;
+        img.data[k + 3] = 255;
+      }
     }
-    // 目の すじ：はなの あなから 目を とおって 鼓膜の うしろまで（canvas の 上が はなの 先。目は u ≈ 0.39 / v ≈ 0.66）
-    for (const side of [1, -1]) {
-      const U = (u: number) => (side > 0 ? u : 1 - u) * s;
-      const V = (v: number) => (1 - v) * s;
-      g.fillStyle = '#4e3a26';
-      g.beginPath();
-      g.moveTo(U(0.455), V(0.93));
-      g.quadraticCurveTo(U(0.43), V(0.74), U(0.37), V(0.47));
-      g.lineTo(U(0.34), V(0.5));
-      g.quadraticCurveTo(U(0.395), V(0.74), U(0.43), V(0.93));
-      g.fill();
-      // すじの 下の 白い 線（うわくちびる）
-      g.strokeStyle = 'rgba(240, 240, 220, 0.85)';
-      g.lineWidth = 2.5;
-      g.beginPath();
-      g.moveTo(U(0.42), V(0.92));
-      g.quadraticCurveTo(U(0.38), V(0.74), U(0.325), V(0.52));
-      g.stroke();
-    }
+    g.putImageData(img, 0, 0);
+  });
+}
+
+/** 目玉：金色の 虹彩に こまかい 黒い あみめ、横長の ひとみ。球の +Z が ひとみの 中心 */
+function frogEyeMap() {
+  return paint('frogEye', 256, (g, s) => {
+    const img = g.createImageData(s, s);
+    const gold = new THREE.Color('#c99a3c');
+    const pale = new THREE.Color('#e7c76a');
+    const dark = new THREE.Color('#2a2014');
+    const c = new THREE.Color();
+    for (let y = 0; y < s; y++)
+      for (let x = 0; x < s; x++) {
+        const phi = ((x + 0.5) / s) * Math.PI * 2;
+        const theta = ((y + 0.5) / s) * Math.PI;
+        const dx = -Math.cos(phi) * Math.sin(theta);
+        const dy = Math.cos(theta);
+        const dz = Math.sin(phi) * Math.sin(theta);
+        const a = Math.acos(THREE.MathUtils.clamp(dz, -1, 1));
+        c.copy(gold).lerp(pale, 0.5 + 0.5 * Math.sin(a * 9 + Math.atan2(dy, dx) * 3) * 0.6);
+        // 虹彩の あみめ（ふぞろいな 黒い すじ）
+        const net = Math.sin(dx * 47 + Math.sin(dy * 23) * 2.1) * Math.sin(dy * 41 + Math.sin(dx * 19) * 2.4);
+        c.lerp(dark, 0.5 * (1 - THREE.MathUtils.smoothstep(Math.abs(net), 0.03, 0.1)));
+        // ふちは くらく
+        c.lerp(dark, THREE.MathUtils.smoothstep(a, 0.9, 1.25));
+        // 横長の ひとみ
+        if (dz > 0 && (dx / 0.42) ** 2 + (dy / 0.2) ** 2 < 1) c.copy(dark).multiplyScalar(0.35);
+        const k = (y * s + x) * 4;
+        img.data[k] = c.r * 255;
+        img.data[k + 1] = c.g * 255;
+        img.data[k + 2] = c.b * 255;
+        img.data[k + 3] = 255;
+      }
+    g.putImageData(img, 0, 0);
   });
 }
 
 type V3 = [number, number, number];
-const tube = (pts: V3[], r0: number, r1: number) => shapedTube(pts, (t) => [THREE.MathUtils.lerp(r0, r1, t), THREE.MathUtils.lerp(r0, r1, t) * 0.85], 10, 8);
+/** 手足の 節：つけねから 先へ 細く なり、まん中が すこし ふくらむ（筋肉）。断面は すこし 平たい */
+const limb = (pts: V3[], r0: number, r1: number, bulge = 0.15) =>
+  shapedTube(
+    pts,
+    (t) => {
+      const r = THREE.MathUtils.lerp(r0, r1, t) * (1 + bulge * Math.sin(Math.PI * t));
+      return [r, r * 0.82];
+    },
+    14,
+    10,
+  );
 const pad = (at: V3, r: number) => {
-  const g = new THREE.SphereGeometry(r, 8, 6);
-  g.scale(1, 0.6, 1);
+  const g = new THREE.SphereGeometry(r, 10, 8);
+  g.scale(1, 0.55, 1.1);
   g.translate(...at);
   return g;
 };
-/** ゆびの 先に まるい 吸盤 */
-function toes(at: V3, dirs: number[], len: number, r: number) {
+/** ゆびの 先に まるい 吸盤。lens は ゆびごとの 長さ */
+function toes(at: V3, dirs: number[], lens: number[], r: number) {
   const out: THREE.BufferGeometry[] = [];
-  for (const d of dirs) {
+  dirs.forEach((d, i) => {
+    const len = lens[i] ?? lens[0]!;
     const tip: V3 = [at[0] + Math.sin(d) * len, at[1] - 0.004, at[2] + Math.cos(d) * len];
-    out.push(tube([at, [(at[0] + tip[0]) / 2, at[1] - 0.002, (at[2] + tip[2]) / 2], tip], r, r * 0.8), pad(tip, r * 1.7));
-  }
+    const mid: V3 = [at[0] + Math.sin(d) * len * 0.5, at[1] - 0.0015, at[2] + Math.cos(d) * len * 0.5];
+    out.push(limb([at, mid, tip], r * 1.15, r * 0.8, 0.05), pad(tip, r * 1.75));
+  });
   return out;
 }
 
-/** 前あし（右。つけねが 原点）：うで → ひじ → 手首、ゆび 4 本 */
-const frogArmGeo = () => mergedGeo('frogArm', () => [tube([[0, 0, 0], [0.014, -0.016, 0.004], [0.022, -0.03, 0.012]], 0.011, 0.008), tube([[0.022, -0.03, 0.012], [0.02, -0.038, 0.03], [0.016, -0.044, 0.048]], 0.008, 0.006), ...toes([0.016, -0.044, 0.048], [-0.5, 0.0, 0.45, 0.95], 0.022, 0.0032)]);
+/** 前あし（右。つけねが 原点）：うで → ひじ → 手首、ゆび 4 本（内がわへ すこし むける） */
+const frogArmGeo = () =>
+  mergedGeo('frogArm2', () => [
+    limb([[0, 0, 0], [0.012, -0.014, 0.002], [0.022, -0.026, 0.01]], 0.013, 0.009, 0.2),
+    limb([[0.022, -0.026, 0.01], [0.022, -0.036, 0.028], [0.017, -0.043, 0.046]], 0.0095, 0.0068, 0.12),
+    ...toes([0.017, -0.043, 0.046], [-0.75, -0.2, 0.3, 0.8], [0.016, 0.02, 0.022, 0.017], 0.0028),
+  ]);
 /** 後ろあし（右）：もも（つけね → ひざ）、すね（ひざ → かかと）、足（かかと → ゆび 5 本）。たたむと からだの 横に Z の 字 */
 const FROG_KNEE: V3 = [0.055, -0.006, 0.075];
 const FROG_ANKLE: V3 = [-0.018, -0.014, -0.1];
-const frogThighGeo = () => mergedGeo('frogThigh', () => [tube([[0, 0, 0], [FROG_KNEE[0] * 0.5, -0.002, FROG_KNEE[2] * 0.5], FROG_KNEE], 0.02, 0.011)]);
-const frogShinGeo = () => mergedGeo('frogShin', () => [tube([[0, 0, 0], [FROG_ANKLE[0] * 0.5, FROG_ANKLE[1] * 0.5, FROG_ANKLE[2] * 0.5], FROG_ANKLE], 0.011, 0.007)]);
-const frogFootGeo = () => mergedGeo('frogFoot', () => [tube([[0, 0, 0], [0.016, -0.008, 0.035], [0.03, -0.014, 0.07]], 0.007, 0.005), ...toes([0.03, -0.014, 0.07], [-0.3, 0.1, 0.5, 0.9, 1.3], 0.035, 0.0032)]);
+const frogThighGeo = () => mergedGeo('frogThigh2', () => [limb([[0, 0, 0], [FROG_KNEE[0] * 0.5, -0.001, FROG_KNEE[2] * 0.5], FROG_KNEE], 0.023, 0.012, 0.22)]);
+const frogShinGeo = () => mergedGeo('frogShin2', () => [limb([[0, 0, 0], [FROG_ANKLE[0] * 0.5, FROG_ANKLE[1] * 0.5, FROG_ANKLE[2] * 0.5], FROG_ANKLE], 0.0125, 0.0075, 0.2)]);
+const frogFootGeo = () =>
+  mergedGeo('frogFoot2', () => [
+    limb([[0, 0, 0], [0.016, -0.008, 0.035], [0.028, -0.013, 0.066]], 0.0075, 0.0058, 0.05),
+    ...toes([0.028, -0.013, 0.066], [-0.35, 0.05, 0.42, 0.8, 1.2], [0.022, 0.03, 0.038, 0.044, 0.03], 0.0028),
+  ]);
 
 /**
  * 小さな みどりの カエル。大きな 目は 金色に 横長の ひとみ、ゆびの 先に 吸盤。
@@ -407,8 +514,14 @@ export function Amagaeru({ anim }: { anim: AnimRef }) {
   const sac = useRef<THREE.Mesh>(null);
   const throat = useRef<THREE.Mesh>(null);
   const ext = useRef(0);
-  const skin = useMemo<MatOpts>(() => ({ roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.25, map: frogSkin(), bumpMap: grainBump(57, 96), bumpScale: 0.25 }), []);
-  const limb = useMemo<MatOpts>(() => ({ roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.3 }), []);
+  const skin = useMemo<MatOpts>(() => ({ roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.35, map: frogSkin(), bumpMap: grainBump(57, 96), bumpScale: 0.12 }), []);
+  const limbSkin = useMemo<MatOpts>(() => ({ roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35, bumpMap: grainBump(58, 64), bumpScale: 0.1 }), []);
+  const eyeMat = useMemo(() => mat('#ffffff', { map: frogEyeMap(), roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03 }), []);
+  // 目玉の むき：外がわ・すこし 前・上
+  const eyeRot = useMemo(
+    () => [1, -1].map((s) => new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(s * 0.82, 0.32, 0.48).normalize()))),
+    [],
+  );
   useFrame((_, dt) => {
     const a = anim.current;
     // とぶ ときは 後ろあしを うしろへ のばす。歩く（はねて 来る）ときは 小さく ける
@@ -422,7 +535,7 @@ export function Amagaeru({ anim }: { anim: AnimRef }) {
     }
     if (sac.current) {
       const inflate = a.sing * (0.75 + 0.25 * Math.abs(Math.sin(a.t * 14)));
-      sac.current.scale.setScalar(Math.max(0.001, inflate));
+      sac.current.scale.setScalar(Math.max(0.001, inflate * 0.045));
     }
     // のどを ぴくぴく 動かして 息を する
     if (throat.current) throat.current.scale.y = 0.012 * (1 + Math.sin(a.t * 9) * 0.18);
@@ -430,33 +543,32 @@ export function Amagaeru({ anim }: { anim: AnimRef }) {
   return (
     <group ref={body}>
       <Part geometry={frogBodyGeo()} color="#ffffff" surface={skin} castShadow />
-      <mesh ref={throat} geometry={GEO.sphere()} material={mat('#eceacf', limb)} position={[0, 0.034, 0.085]} scale={[0.042, 0.012, 0.036]} />
+      <mesh ref={throat} geometry={GEO.sphere()} material={mat('#eeecd4', limbSkin)} position={[0, 0.05, 0.088]} scale={[0.036, 0.012, 0.034]} />
       {/* 鳴く ときに ふくらむ ふくろ（のどの 下） */}
-      <mesh ref={sac} geometry={GEO.sphere()} material={mat('#e6dca6', { roughness: 0.3, clearcoat: 0.6, translucent: true })} position={[0, 0.035, 0.1]} scale={0.001} />
-      {/* 目：もりあがった まぶたの 上に 金色の 目玉と 横長の ひとみ */}
-      {[1, -1].map((s) => (
-        <group key={s} position={[s * 0.048, 0.112, 0.074]}>
-          <M color="#5fb83a" surface={limb} position={[0, -0.006, 0]} scale={[0.026, 0.02, 0.028]} />
-          <mesh geometry={GEO.sphere()} material={mat('#a8822e', { roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 })} position={[s * 0.006, 0.006, 0.002]} scale={0.021} />
-          <mesh geometry={GEO.sphere()} material={mat('#0c0a08', { roughness: 0.1, clearcoat: 1 })} position={[s * 0.024, 0.008, 0.004]} scale={[0.004, 0.0065, 0.012]} rotation={[0, s * 0.35, 0]} />
+      <mesh ref={sac} geometry={GEO.sphere()} material={mat('#e8dfae', { roughness: 0.25, clearcoat: 0.7, translucent: true })} position={[0, 0.042, 0.112]} scale={0.001} />
+      {[1, -1].map((s, i) => (
+        <group key={s}>
+          {/* もりあがった まぶた（からだと おなじ みどり）と、金色の 目玉 */}
+          <M color="#6dbf44" surface={limbSkin} position={[s * 0.045, 0.104, 0.07]} scale={[0.026, 0.024, 0.03]} />
+          <mesh geometry={GEO.sphere()} material={eyeMat} position={[s * 0.054, 0.113, 0.073]} rotation={eyeRot[i]} scale={0.0235} />
+          {/* 鼓膜（目の うしろの まるい 板。すじの 中に ある） */}
+          <M color="#5c4630" surface={{ roughness: 0.35, clearcoat: 0.5 }} position={[s * 0.07, 0.094, 0.034]} rotation={[0, s * 0.35, 0]} scale={[0.0035, 0.0105, 0.011]} />
+          {/* はなの あな */}
+          <M color="#2a2a1a" position={[s * 0.013, 0.094, 0.137]} scale={[0.0028, 0.0022, 0.0028]} />
         </group>
-      ))}
-      {/* はなの あな */}
-      {[1, -1].map((s) => (
-        <M key={s} color="#2a2a1a" position={[s * 0.012, 0.086, 0.135]} scale={0.003} />
       ))}
       {[1, -1].map((s, i) => (
         <group key={s} scale={[s, 1, 1]}>
-          <group position={[0.05, 0.05, 0.07]}>
-            <Part geometry={frogArmGeo()} color="#62b63c" surface={limb} />
+          <group position={[0.052, 0.05, 0.07]}>
+            <Part geometry={frogArmGeo()} color="#66b83e" surface={limbSkin} castShadow />
           </group>
           <group position={[0.055, 0.042, -0.085]}>
             <group ref={(g) => void (legs.current[i]!.thigh = g)}>
-              <Part geometry={frogThighGeo()} color="#5fb03a" surface={limb} castShadow />
+              <Part geometry={frogThighGeo()} color="#5bad37" surface={limbSkin} castShadow />
               <group position={FROG_KNEE} ref={(g) => void (legs.current[i]!.shin = g)}>
-                <Part geometry={frogShinGeo()} color="#62b63c" surface={limb} />
+                <Part geometry={frogShinGeo()} color="#62b63c" surface={limbSkin} castShadow />
                 <group position={FROG_ANKLE} ref={(g) => void (legs.current[i]!.foot = g)}>
-                  <Part geometry={frogFootGeo()} color="#6abd44" surface={limb} />
+                  <Part geometry={frogFootGeo()} color="#6dbd47" surface={limbSkin} />
                 </group>
               </group>
             </group>
