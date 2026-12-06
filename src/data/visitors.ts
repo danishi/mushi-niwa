@@ -1,6 +1,6 @@
 /**
  * にわに ときどき 来る「おきゃくさん」。育てる ことは できないが、見つけて タップすると ずかんに のる。
- * 事実は docs/visitors-research.md（-2〜-12 も）の 出典つき 調査に もとづく。
+ * 事実は docs/visitors-research.md（-2〜-13 も）の 出典つき 調査に もとづく。
  */
 export type VisitorId =
   | 'shiokara'
@@ -46,7 +46,9 @@ export type VisitorId =
   | 'iraga'
   | 'hitosujishimaka'
   | 'hirozukinbae'
-  | 'kirigirisu';
+  | 'kirigirisu'
+  | 'saddleback'
+  | 'yakeyasude';
 
 export interface VisitorDef {
   id: VisitorId;
@@ -69,12 +71,16 @@ export interface VisitorDef {
   facts: string[];
   /** 幼虫の 豆知識（ガ・蚊・ハエ。幼虫の すがたは ずかんでだけ 見られる。モデルは VISITOR_LARVAE） */
   larvaFacts?: string[];
+  /** 幼虫の すがたで 来る 子（サドルバックキャタピラー）の おとなの 豆知識（ずかんでだけ 見られる。モデルは VISITOR_ADULTS） */
+  adultFacts?: string[];
   notInsect?: string;
   /**
    * 豆知識の 1 つめが 安全の 話（見つけた ときは notInsect より 先に 読む）。
    * 'larva' は 幼虫だけが 危ない 子（イラガ）：おとなの 絵では「さわっちゃ いけない」クイズの 正解にも、さわって よい 子にも しない
    */
   safety?: true | 'larva';
+  /** さわると くさい・しげきの ある しるを 出す 子（ヤスデ）。「さわっちゃ いけない」クイズで さわって よい 子に しない */
+  irritant?: true;
   /** 日本には すんで いない 子の 説明（ずかんに 出す。ルビ記法） */
   abroad?: string;
   /** 大人向けの 注意（ずかんの「おとなの かたへ」に 出す） */
@@ -1243,6 +1249,73 @@ export const VISITORS: Record<VisitorId, VisitorDef> = {
     ],
   },
 
+  saddleback: {
+    id: 'saddleback',
+    name: 'サドルバックキャタピラー',
+    kana: 'さどるばっく きゃたぴらー',
+    scientific: 'Acharia stimulea',
+    where: 'ground',
+    react: 'curl',
+    flier: false,
+    time: 'any',
+    facts: [
+      'せなかや つのの とげに、つよい どくが あるよ。にた イモムシを みつけても、さわらないで おとなに しらせてね',
+      'みどりの せなかに、しろい ふちどりの ちゃいろい まる。うまに のせる「くら（サドル）」みたいだから、サドルバックって いうんだよ',
+      'あしが とても みじかくて、ナメクジの ように すーっと すべって すすむよ。にほんの イラガと おなじ なかまだよ',
+      'おしりの もようは、おおきな めの ある かおみたい。てきを びっくり させるのかも しれないね',
+    ],
+    adultFacts: [
+      'おとなは こげちゃいろの ふわふわした ガ。まえの はねに ちいさな しろい てんが あるよ',
+      'はねを ひろげると 3センチくらい。おとなで いられるのは 10にちくらいなんだ',
+      '{幼虫|ようちゅう}は まるくて かたい まゆを つくって、その なかで ふゆを こすよ。まゆには とげも あみこんで あるんだ',
+      'たまごは はっぱの うらに、30〜50こ まとめて うむよ',
+    ],
+    safety: true,
+    abroad: 'きたアメリカに すむ ガの {幼虫|ようちゅう}だよ。にほんには いないんだ',
+    caution:
+      '北アメリカ東部〜中米にすむイラガ科のガの幼虫で、日本には分布しません。背中と体の前後の突起にある毒のとげは北米の毛虫でもっとも強い部類とされ、触れると強い痛み・はれ・発疹が起こり、まれに吐き気や頭痛、重いアレルギー反応が出ることもあります。刺されたら、こすらずに粘着テープを何度か貼ってはがしてとげを取り、流水で洗って冷やしてください。症状が強いとき・広がるときは医療機関を受診してください。とげは折れやすく、まゆにも編みこまれて残ります。日本では近い仲間のイラガの幼虫が、同じように毒のとげを持っています。',
+    color: '#6fb83a',
+    // ほんとうは 2cm ほど。上の 段で 見つけやすい 大きさに する
+    scale: 2.8,
+    sources: [
+      'https://en.wikipedia.org/wiki/Saddleback_caterpillar',
+      'https://content.ces.ncsu.edu/saddleback-caterpillar',
+      'https://uwm.edu/field-station/bug-of-the-week/saddleback-caterpillar-a-snowbird-special/',
+    ],
+  },
+
+  yakeyasude: {
+    id: 'yakeyasude',
+    name: 'ヤケヤスデ',
+    kana: 'やけやすで',
+    scientific: 'Oxidus gracilis',
+    where: 'ground',
+    react: 'curl',
+    flier: false,
+    time: 'any',
+    facts: [
+      'さわると くるくるっと うずまきの ように まるく なるよ。くさい においの しるを だして、みを まもるんだ',
+      'ひとつの ふしに、あしが 2くみずつ ついて いるよ。ムカデは 1くみずつ。くらべて みてね',
+      'おちばや くさった はっぱを たべて、つちを ゆたかに して くれるよ',
+      'だっぴを する たびに、ふしと あしが ふえて いくんだよ',
+      'ムカデと ちがって、かんだり しないよ。あめが つづくと たくさん でて くる ことが あるんだ',
+    ],
+    notInsect: 'こんちゅうでは なくて、ムカデと おなじ あしの おおい なかま（{多足類|たそくるい}）の ヤスデだよ',
+    irritant: true,
+    caution:
+      '庭の落ち葉の下や植木鉢のまわりなど湿った場所にすむ体長2cmほどのヤスデで、日本全国にふつうに見られます。毒のあごはなく人をかみませんが、刺激すると体をうずまき状に丸め、臭腺からにおいの強い液を出します（シアン化水素を出すことが知られています）。さわったあとは手を洗いましょう。梅雨や秋雨のころ大発生して壁をのぼり、家に入りこむことがあります。落ち葉や腐った木を片づけて乾かすと減らせます。落ち葉を分解して土をよくする生きものなので、建物のまわり以外は駆除しすぎなくてかまいません。',
+    color: '#4a3022',
+    // ほんとうは 2cm ほど。細長いので ダンゴムシより すこし 大きく して 見つけやすく する
+    scale: 4.6,
+    sources: [
+      'https://ja.wikipedia.org/wiki/%E3%83%A4%E3%82%B9%E3%83%87',
+      'https://en.wikipedia.org/wiki/Oxidus_gracilis',
+      'https://www.jp.envu.com/pest-management/what-to-control/oxidus-gracilis',
+      'https://www.e-c-c.co.jp/gaichu/hokougaichu/yakeyasude.html',
+      'https://www.kincho-engei.co.jp/resolution/pestanddisease/photolist/details/1782.html',
+    ],
+  },
+
 };
 
 export const VISITOR_ORDER: VisitorId[] = [
@@ -1250,6 +1323,7 @@ export const VISITOR_ORDER: VisitorId[] = [
   'oosukashiba',
   'yonagunisan',
   'iraga',
+  'saddleback',
   'shiokara',
   'akiakane',
   'oniyanma',
@@ -1278,6 +1352,7 @@ export const VISITOR_ORDER: VisitorId[] = [
   'hotaru',
   'enmakorogi',
   'dangomushi',
+  'yakeyasude',
   'mimizu',
   'jorougumo',
   'ashidakagumo',

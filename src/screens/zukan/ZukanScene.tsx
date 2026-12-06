@@ -6,7 +6,7 @@ import { newAnim } from '../../creatures/anim';
 import { GestureRunner, type Gesture } from '../../creatures/gestures';
 import { SoloContext } from '../../creatures/parts';
 import { gesturesOf, modelFor } from '../../creatures/registry';
-import { VISITOR_LARVAE, VISITOR_MODELS } from '../../creatures/visitors';
+import { VISITOR_ADULTS, VISITOR_LARVAE, VISITOR_MODELS } from '../../creatures/visitors';
 import { SPECIES } from '../../data/species';
 import { VISITORS, type VisitorId } from '../../data/visitors';
 import type { SpeciesId } from '../../sim/types';
@@ -119,11 +119,12 @@ function hasInstances(g: THREE.Object3D | null): boolean {
  * にわの おきゃくさんを 台座の 上で 見せる。モデルの 大きさは 種ごとに ちがうので、
  * 外接箱から 横幅を そろえて 台の 上面に のせる。タップすると いつもの 反応（まるまる・あしを けるなど）。
  */
-export function GuestSpecimen({ id, larva = false }: { id: VisitorId; larva?: boolean }) {
-  // ガ・蚊・ハエは ずかんで 幼虫の すがたにも 切りかえられる（幼虫は にわには 来ない）
-  const Larva = larva ? VISITOR_LARVAE[id] : undefined;
-  const Model = Larva ?? VISITOR_MODELS[id];
-  const flier = !Larva && VISITORS[id].where === 'air';
+export function GuestSpecimen({ id, alt = false }: { id: VisitorId; alt?: boolean }) {
+  // ガ・蚊・ハエは ずかんで 幼虫の すがたにも 切りかえられる（幼虫は にわには 来ない）。
+  // 幼虫で 来る サドルバックキャタピラーは おとなの すがたに 切りかえられる
+  const Alt = alt ? (VISITOR_LARVAE[id] ?? VISITOR_ADULTS[id]) : undefined;
+  const Model = Alt ?? VISITOR_MODELS[id];
+  const flier = !Alt && VISITORS[id].where === 'air';
   const spin = useRef<THREE.Group>(null);
   const fit = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
@@ -184,9 +185,9 @@ export function GuestSpecimen({ id, larva = false }: { id: VisitorId; larva?: bo
       position={[0, 0.62, 0]}
       onPointerDown={() => {
         // 出典の ある 反応だけ（まるまる・ひっこむ・あしを けって はねる・ひかる）
-        // 幼虫は びくっと するだけ
-        const r = Larva ? null : VISITORS[id].react;
-        if (r === 'curl' || r === 'hop' || r === 'warn' || (id === 'hotaru' && !Larva)) {
+        // ずかんでだけの すがたは びくっと するだけ
+        const r = Alt ? null : VISITORS[id].react;
+        if (r === 'curl' || r === 'hop' || r === 'warn' || (id === 'hotaru' && !Alt)) {
           anim.current.spray = 1;
           if (r === 'warn') audio.play(VISITORS[id].warnSfx ?? 'clack');
         }
@@ -197,7 +198,7 @@ export function GuestSpecimen({ id, larva = false }: { id: VisitorId; larva?: bo
       <group ref={fit}>
         <group ref={inner}>
           <SoloContext.Provider value={true}>
-            <Model key={Larva ? `${id}-larva` : id} anim={anim} />
+            <Model key={Alt ? `${id}-alt` : id} anim={anim} />
           </SoloContext.Provider>
         </group>
       </group>
@@ -221,13 +222,13 @@ export function ZukanScene() {
   // 一覧の ときは 台座を 出さない（からっぽの 台だけが 大きく 見えて しまうため）
   const open = useUi((s) => s.zukan !== null);
   const guest = useUi((s) => (s.zukan === null && s.zukanTab === 'guest' ? s.zukanGuest : null));
-  const larva = useUi((s) => s.zukanGuestLarva);
+  const alt = useUi((s) => s.zukanGuestAlt);
   return (
     <group>
       <Meadow radius={8} />
       {open || guest ? <Pedestal /> : null}
       <Specimen />
-      {guest ? <GuestSpecimen key={`${guest}-${larva && VISITOR_LARVAE[guest] ? 'larva' : 'adult'}`} id={guest} larva={larva} /> : null}
+      {guest ? <GuestSpecimen key={`${guest}-${alt && (VISITOR_LARVAE[guest] ?? VISITOR_ADULTS[guest]) ? 'alt' : 'main'}`} id={guest} alt={alt} /> : null}
     </group>
   );
 }

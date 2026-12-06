@@ -1,16 +1,16 @@
 import { useFrame } from '@react-three/fiber';
 import { useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { GEO, mat, SURF } from '../three/materials';
+import { GEO, mat, sharedGeo, SURF } from '../three/materials';
 import { granuleNormal, paint, skinNormal } from '../three/textures';
 import type { CreatureAnim } from './anim';
 import { M } from './common';
 import { loft, mergedGeo, segmentGeo, shapedTube, type Section } from './geom';
-import { CompoundEye, LiteContext } from './parts';
+import { Antenna, CompoundEye, LiteContext } from './parts';
 
 /**
- * 土の 中や 落ち葉の 下に すむ おきゃくさん：オカダンゴムシ・ミミズ（docs/visitors-research.md・-7）。
- * anim.spray: タップされた 反応（ダンゴムシは まるまる、ミミズは ちぢんで くねる）
+ * 土の 中や 落ち葉の 下に すむ おきゃくさん：オカダンゴムシ・ミミズ（docs/visitors-research.md・-7）・ヤケヤスデ（-13）。
+ * anim.spray: タップされた 反応（ダンゴムシは まるまる、ミミズは ちぢんで くねる、ヤスデは うずまきに まるまる）
  */
 type AnimRef = { current: CreatureAnim };
 
@@ -435,4 +435,246 @@ export function Mimizu({ anim }: { anim: AnimRef }) {
     B.instanceMatrix.needsUpdate = true;
   });
   return <instancedMesh ref={body} args={[segmentGeo(), skin, WORM_N]} castShadow frustumCulled={false} />;
+}
+
+/* ───────────── ヤケヤスデ ───────────── */
+
+/** 胴の 節（第 1 節＝首の 板 … 第 20 節＝尾節） */
+const YASUDE_N = 20;
+/** 節の 長さ・半分の はば（背板の 張り出しを 入れて）・半分の 高さ。体長 約 0.2、はば 0.14・高さ 0.1（体長比） */
+const YASUDE_D = 0.0095;
+const YASUDE_W = 0.0135;
+const YASUDE_H = 0.0095;
+/** あしの 長さ（ふ節の 先まで）と、立った ときの 節の まん中の 高さ */
+const YASUDE_LEG = 0.012;
+const YASUDE_Y = 0.0158;
+/** あしの つく 節と 対の 数：第 1 節は なし、2〜4 節は 1 対、5〜18 節は 2 対、19・20 節は なし（メスで 31 対） */
+const YASUDE_PAIRS: Array<{ ring: number; dz: number }> = (() => {
+  const out: Array<{ ring: number; dz: number }> = [];
+  for (let i = 1; i < YASUDE_N - 2; i++) {
+    if (i <= 3) out.push({ ring: i, dz: 0 });
+    else out.push({ ring: i, dz: 0.22 }, { ring: i, dz: -0.22 });
+  }
+  return out;
+})();
+
+/** 節の 太さ（首の 板と 前の 節は すこし 細く、尾の ほうは だんだん 細く） */
+function yasudeTaper(i: number) {
+  if (i === 0) return 0.9;
+  if (i < 3) return 0.94 + i * 0.02;
+  if (i >= YASUDE_N - 4) return 1 - (i - (YASUDE_N - 5)) * 0.14;
+  return 1;
+}
+
+/**
+ * 胴の 節 1 つ（半径 1・軸は Z、前が +）。背中は まるく、わきに 平たい 張り出し（背板の 側縁）、
+ * まん中に 横の みぞ 1 本。前の はしは 細く なって 前の 節の 下に もぐる
+ */
+function yasudeRingGeo() {
+  return loft(
+    'yasudeRing',
+    [
+      { z: -1, w: 0.94, top: 0.82, bottom: -0.72, mid: 0.2 },
+      { z: -0.72, w: 1.0, top: 1.0, bottom: -0.84, mid: 0.2 },
+      { z: 0.34, w: 0.98, top: 0.96, bottom: -0.84, mid: 0.2 },
+      { z: 0.64, w: 0.72, top: 0.74, bottom: -0.7, mid: 0.1 },
+      { z: 1.0, w: 0.64, top: 0.62, bottom: -0.6, mid: 0.05 },
+    ],
+    {
+      rings: 18,
+      radial: 28,
+      displace: (p) => {
+        // わきを うすい 張り出しに する（ふちは すこし 上へ そる）
+        const t = THREE.MathUtils.smoothstep(Math.abs(p.x), 0.58, 0.92);
+        p.y = 0.26 + (p.y - 0.26) * (1 - 0.78 * t) + 0.06 * t;
+        // 張り出しの 後ろの かどは 後ろへ とがる
+        if (p.z < -0.4) p.z -= 0.16 * t * THREE.MathUtils.smoothstep(-p.z, 0.4, 1);
+        // 背板の まん中の 横の みぞ
+        if (p.y > 0.5) p.y -= 0.09 * Math.exp(-(((p.z + 0.12) / 0.11) ** 2));
+      },
+    },
+  );
+}
+
+/** 背中は こげ茶、張り出しの ふちは うすい 茶、腹は 黄色（ロフトの UV：u は 周方向、上が 前） */
+function yasudeSkin() {
+  return paint('yasudeSkin', 128, (g, s) => {
+    const img = g.createImageData(s, s);
+    const back = new THREE.Color('#4a3022');
+    const keel = new THREE.Color('#b89a6a');
+    const belly = new THREE.Color('#d8c070');
+    const groove = new THREE.Color('#2a1a12');
+    const c = new THREE.Color();
+    const o = { r: 0, g: 0, b: 0 };
+    const ss = THREE.MathUtils.smoothstep;
+    for (let y = 0; y < s; y++) {
+      const v = 1 - (y + 0.5) / s;
+      const z = -1 + 2 * (0.5 - 0.5 * Math.cos(Math.PI * v));
+      for (let x = 0; x < s; x++) {
+        const th = -Math.PI / 2 + Math.PI * 2 * ((x + 0.5) / s);
+        const elev = Math.asin(Math.sin(th));
+        c.copy(back)
+          .lerp(keel, 1 - ss(Math.abs(elev - 0.05), 0.12, 0.34))
+          .lerp(belly, ss(-elev, 0.15, 0.4));
+        // みぞと 節の 後ろの ふちは こく
+        if (elev > 0.4) c.lerp(groove, Math.max(Math.exp(-(((z + 0.12) / 0.08) ** 2)) * 0.6, ss(-z, 0.85, 1) * 0.5));
+        c.getRGB(o, THREE.SRGBColorSpace);
+        const k = (y * s + x) * 4;
+        img.data[k] = o.r * 255;
+        img.data[k + 1] = o.g * 255;
+        img.data[k + 2] = o.b * 255;
+        img.data[k + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+  });
+}
+
+/** あし 1 本（長さ 1。つけねから +x へ 出て、ひざで まがって 下へ） */
+function yasudeLegGeo() {
+  return sharedGeo('yasudeLeg', () =>
+    shapedTube(
+      [
+        [0, 0, 0],
+        [0.4, 0.12, 0],
+        [0.7, -0.25, 0],
+        [0.84, -0.95, 0.02],
+      ],
+      (t) => {
+        const r = 0.075 - 0.035 * t;
+        return [r, r];
+      },
+      10,
+      6,
+      [0, 0, 1],
+    ),
+  );
+}
+
+/** 頭（半径 1、前が +z）：まるく、口の ほうへ 下がる */
+function yasudeHeadGeo() {
+  return loft('yasudeHead', [
+    { z: -1, w: 0.7, top: 0.55, bottom: -0.55 },
+    { z: -0.4, w: 0.95, top: 0.9, bottom: -0.7 },
+    { z: 0.4, w: 0.85, top: 0.7, bottom: -0.75 },
+    { z: 1, w: 0.4, top: 0.15, bottom: -0.55 },
+  ]);
+}
+
+/**
+ * ヤケヤスデ：オビヤスデ目の 平たい ヤスデ。あしの 波は 後ろから 前へ ながれる。
+ * さわると（anim.spray）頭を まん中に して うずまきに まるまる（横に たおれて、あしを 内がわへ たたむ）
+ */
+export function Yakeyasude({ anim }: { anim: AnimRef }) {
+  const rings = useRef<THREE.InstancedMesh>(null);
+  const legs = useRef<THREE.InstancedMesh>(null);
+  const head = useRef<THREE.Group>(null);
+  const skin = useMemo(() => mat('#ffffff', { map: yasudeSkin(), roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2, normalMap: granuleNormal(4, 1.2), normalScale: 0.25 }), []);
+  const legMat = useMemo(() => mat('#d8c070', { ...SURF.matteChitin(), roughness: 0.45 }), []);
+  const headMat = useMemo(() => mat('#3e281c', SURF.chitin(0.6)), []);
+  const tmp = useMemo(
+    () => ({
+      m: new THREE.Matrix4(),
+      m2: new THREE.Matrix4(),
+      q: new THREE.Quaternion(),
+      e: new THREE.Euler(),
+      p: new THREE.Vector3(),
+      s: new THREE.Vector3(),
+      xs: new Float32Array(YASUDE_N),
+      zs: new Float32Array(YASUDE_N),
+      hs: new Float32Array(YASUDE_N),
+      ring: new Array(YASUDE_N).fill(0).map(() => new THREE.Matrix4()),
+    }),
+    [],
+  );
+  useLayoutEffect(() => {
+    const R = rings.current;
+    if (!R) return;
+    const c = new THREE.Color();
+    for (let i = 0; i < YASUDE_N; i++) R.setColorAt(i, c.set(i === 0 ? '#d8d0c8' : i === YASUDE_N - 1 ? '#e8dcc8' : '#ffffff'));
+    if (R.instanceColor) R.instanceColor.needsUpdate = true;
+  }, []);
+  useFrame(() => {
+    const a = anim.current;
+    const R = rings.current;
+    const L = legs.current;
+    if (!R || !L) return;
+    // まるまる 度合い
+    const k = smooth(Math.max(a.spray, a.startle * 0.25));
+    // うずまき（アルキメデスの らせん）：頭が まん中、巻きの 間は 胴の 高さ ぶん
+    const r0 = 0.0115;
+    const gap = 0.0195 / (Math.PI * 2);
+    let h = 0;
+    let x = 0;
+    let z = 0;
+    let cx = 0;
+    let cz = 0;
+    for (let i = 0; i < YASUDE_N; i++) {
+      const sArc = i * YASUDE_D;
+      const coil = 1 / Math.sqrt(r0 * r0 + 2 * gap * sArc);
+      // ふだんは ほぼ まっすぐ（ゆるい ゆれ）、歩くと 頭が すこし 左右を さぐる
+      const relax = 3 * Math.sin(a.t * 0.3 - i * 0.12) + a.look * 10 * Math.max(0, 1 - i / 6) + a.walk * 2.5 * Math.sin(a.gait * 0.25 - i * 0.2);
+      const curve = relax * (1 - k) + coil * k;
+      if (i > 0) {
+        x -= Math.sin(h) * YASUDE_D;
+        z -= Math.cos(h) * YASUDE_D;
+      }
+      h += curve * YASUDE_D;
+      tmp.xs[i] = x;
+      tmp.zs[i] = z;
+      tmp.hs[i] = h;
+      cx += x;
+      cz += z;
+    }
+    cx /= YASUDE_N;
+    cz /= YASUDE_N;
+    // 横に たおれて、腹を うずまきの まん中へ
+    const roll = -k * Math.PI * 0.5;
+    const y = THREE.MathUtils.lerp(YASUDE_Y, YASUDE_W * 0.95, k);
+    for (let i = 0; i < YASUDE_N; i++) {
+      const tp = yasudeTaper(i);
+      tmp.p.set(tmp.xs[i]! - cx, y, tmp.zs[i]! - cz);
+      tmp.e.set(0, tmp.hs[i]!, roll, 'YXZ');
+      tmp.q.setFromEuler(tmp.e);
+      tmp.ring[i]!.compose(tmp.p, tmp.q, tmp.s.set(1, 1, 1));
+      tmp.m.copy(tmp.ring[i]!).multiply(tmp.m2.makeScale(YASUDE_W * tp, YASUDE_H * tp, YASUDE_D * 0.62));
+      R.setMatrixAt(i, tmp.m);
+    }
+    R.instanceMatrix.needsUpdate = true;
+    // あし：波は 後ろから 前へ（後ろの 対ほど 位相が すすむ）。まるまると 内がわへ たたむ
+    let n = 0;
+    YASUDE_PAIRS.forEach((pr, j) => {
+      const tp = yasudeTaper(pr.ring);
+      const ph = a.gait * 1.6 + j * 0.55;
+      const swing = Math.sin(ph) * 0.45 * a.walk + Math.sin(a.t * 0.8 + j * 0.4) * 0.05 * (1 - a.walk);
+      const lift = Math.max(0, Math.cos(ph)) * 0.35 * a.walk;
+      for (const side of [1, -1]) {
+        tmp.p.set(side * YASUDE_W * 0.32 * tp, -YASUDE_H * 0.55 * tp, pr.dz * YASUDE_D * 2);
+        // 右の あしは +x、左は y まわりに 半回転
+        tmp.e.set(0, (side === 1 ? 0 : Math.PI) - side * swing, lift - k * 1.15, 'YXZ');
+        tmp.q.setFromEuler(tmp.e);
+        tmp.m2.compose(tmp.p, tmp.q, tmp.s.setScalar(YASUDE_LEG * (0.85 + 0.15 * tp)));
+        tmp.m.copy(tmp.ring[pr.ring]!).multiply(tmp.m2);
+        L.setMatrixAt(n++, tmp.m);
+      }
+    });
+    L.instanceMatrix.needsUpdate = true;
+    // 頭は 第 1 節の 前
+    if (head.current) {
+      head.current.matrix.copy(tmp.ring[0]!).multiply(tmp.m2.makeTranslation(0, -YASUDE_H * 0.1, YASUDE_D * 1.05));
+      head.current.matrixWorldNeedsUpdate = true;
+    }
+  });
+  return (
+    <group>
+      <instancedMesh ref={rings} args={[yasudeRingGeo(), skin, YASUDE_N]} castShadow frustumCulled={false} />
+      <instancedMesh ref={legs} args={[yasudeLegGeo(), legMat, YASUDE_PAIRS.length * 2]} frustumCulled={false} />
+      <group ref={head} matrixAutoUpdate={false}>
+        <mesh geometry={yasudeHeadGeo()} material={headMat} scale={[YASUDE_W * 0.78, YASUDE_H * 0.85, YASUDE_D * 0.6]} castShadow />
+        {/* 目は ない。こん棒の ような みじかい 触角で 地面を さぐる */}
+        <Antenna position={[0.004, YASUDE_H * 0.3, YASUDE_D * 0.35]} side={1} length={0.016} thick={0.0011} kind="clavate" color="#5a4030" anim={anim} rotation={[0.35, 0.45, 0]} />
+        <Antenna position={[-0.004, YASUDE_H * 0.3, YASUDE_D * 0.35]} side={-1} length={0.016} thick={0.0011} kind="clavate" color="#5a4030" anim={anim} rotation={[0.35, -0.45, 0]} />
+      </group>
+    </group>
+  );
 }

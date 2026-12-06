@@ -123,6 +123,8 @@ describe('quiz', () => {
         for (const id of ids.filter((_, i) => i !== q.answer)) {
           expect(VISITORS[id].react).not.toBe('warn');
           expect(VISITORS[id].abroad).toBeUndefined();
+          // さわると くさい しるを 出す ヤスデも、さわって よい 子には しない
+          expect(VISITORS[id].irritant).toBeUndefined();
         }
       }
     }

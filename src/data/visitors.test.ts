@@ -155,4 +155,26 @@ describe('garden visitors', () => {
     expect(VISITORS.hirozukinbae.larvaFacts![0]).toMatch(/ウジ/);
     expect(VISITORS.hirozukinbae.facts.join('')).toMatch(/すりすり/);
   });
+  it('adds a saddleback caterpillar that visits as a larva and a millipede that coils up', () => {
+    // サドルバックキャタピラーは 幼虫の すがたで 上の 段を はい、さわると とげを かまえる。おとなは ずかんでだけ
+    const sb = VISITORS.saddleback;
+    expect(sb).toMatchObject({ where: 'ground', react: 'curl', flier: false, safety: true });
+    expect(sb.abroad).toBeTruthy();
+    expect(sb.caution).toBeTruthy();
+    expect(sb.larvaFacts).toBeUndefined();
+    expect(sb.adultFacts?.length).toBeGreaterThan(0);
+    expect(discoveryFact(sb)).toMatch(/さわらないで/);
+    expect(sb.facts.join('')).toMatch(/サドル/);
+    // ヤケヤスデは 日本に すむ 昆虫では ない なかま。かまないが、さわると くさい しるを 出す
+    const ys = VISITORS.yakeyasude;
+    expect(ys).toMatchObject({ where: 'ground', react: 'curl', flier: false, irritant: true });
+    expect(ys.notInsect).toMatch(/多足類/);
+    expect(ys.safety).toBeUndefined();
+    expect(ys.abroad).toBeUndefined();
+    expect(ys.facts.join('')).toMatch(/2くみ/);
+    for (const id of ['saddleback', 'yakeyasude'] as const) {
+      expect(visitorsAt(false)).toContain(id);
+      expect(visitorsAt(true)).toContain(id);
+    }
+  });
 });

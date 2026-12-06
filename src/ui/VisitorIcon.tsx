@@ -627,6 +627,52 @@ const DRAW: Record<VisitorId, ReactElement> = {
       <path d="M46 10 Q30 0 6 8 M54 10 Q70 0 94 8" fill="none" stroke="#8a7a4a" strokeWidth={2} strokeLinecap="round" />
     </g>
   ),
+  saddleback: (
+    <g>
+      {/* 上から 見た ナメクジ形の からだ（上が 頭）。前と 後ろは 茶色、まん中は みどりで 白い ふち、鞍の もよう、とげの 角 */}
+      <path d="M36 22 L26 10 M64 22 L74 10 M36 78 L26 90 M64 78 L74 90" fill="none" stroke="#6a3a22" strokeWidth={7} strokeLinecap="round" />
+      {[
+        [26, 10],
+        [74, 10],
+        [26, 90],
+        [74, 90],
+      ].map(([x = 0, y = 0]) => (
+        <path key={`${x}${y}`} d={`M${x - 6} ${y} L${x + 6} ${y} M${x} ${y - 6} L${x} ${y + 6} M${x - 4} ${y - 4} L${x + 4} ${y + 4} M${x + 4} ${y - 4} L${x - 4} ${y + 4}`} stroke="#1e1612" strokeWidth={1.6} strokeLinecap="round" />
+      ))}
+      {[34, 44, 54, 64].map((y) => (
+        <path key={y} d={`M26 ${y} L16 ${y} M74 ${y} L84 ${y}`} stroke="#d8862a" strokeWidth={3} strokeLinecap="round" />
+      ))}
+      <rect x="24" y="14" width="52" height="72" rx="24" fill="#5a3022" {...S} />
+      <rect x="25" y="32" width="50" height="36" rx="10" fill="#6fb83a" stroke="#f2efe0" strokeWidth={2.5} />
+      <ellipse cx="50" cy="51" rx="12" ry="10" fill="#5c2c2a" stroke="#f2efe0" strokeWidth={3} />
+      <circle cx="41" cy="78" r="3.5" fill="#e8e2b0" />
+      <circle cx="59" cy="78" r="3.5" fill="#e8e2b0" />
+    </g>
+  ),
+  yakeyasude: (
+    <g>
+      {/* ゆるく まがった ながい からだ（上が 頭）。節ごとに 2 対の あしと 平たい 張り出し */}
+      {Array.from({ length: 12 }, (_, i) => {
+        const y = 22 + i * 6;
+        const x = 50 + Math.sin(i * 0.45) * 8;
+        return <path key={i} d={`M${x - 10} ${y - 1} L${x - 17} ${y + 3} M${x + 10} ${y - 1} L${x + 17} ${y + 3}`} stroke="#c8a850" strokeWidth={2} strokeLinecap="round" />;
+      })}
+      {Array.from({ length: 13 }, (_, i) => {
+        const y = 20 + i * 6;
+        const x = 50 + Math.sin(i * 0.45) * 8;
+        const w = i > 10 ? 9 - (i - 10) * 2 : 11;
+        return <rect key={i} x={x - w} y={y - 3.4} width={w * 2} height={6.8} rx={2.5} fill="#5a3a28" stroke="#4a3b2a" strokeWidth={1.8} />;
+      })}
+      {Array.from({ length: 13 }, (_, i) => {
+        const y = 20 + i * 6;
+        const x = 50 + Math.sin(i * 0.45) * 8;
+        const w = i > 10 ? 9 - (i - 10) * 2 : 11;
+        return <path key={i} d={`M${x - w + 1} ${y} H${x - w + 3.5} M${x + w - 3.5} ${y} H${x + w - 1}`} stroke="#c8aa78" strokeWidth={2.2} strokeLinecap="round" />;
+      })}
+      <ellipse cx="50" cy="13" rx="8" ry="6" fill="#3e281c" {...S} strokeWidth={2.5} />
+      <path d="M46 9 Q40 3 36 4 M54 9 Q60 3 64 4" fill="none" stroke="#5a4030" strokeWidth={2.2} strokeLinecap="round" />
+    </g>
+  ),
 };
 
 export function VisitorIcon({ id, silhouette = false }: { id: VisitorId; silhouette?: boolean }) {

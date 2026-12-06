@@ -144,12 +144,24 @@ function GuestList() {
 /** おきゃくさんの くわしい ページ：3D は 台の 上（ZukanScene）、説明は むしと 同じ パネル */
 function GuestDetail({ id }: { id: VisitorId }) {
   const setGuest = useUi((s) => s.setZukanGuest);
-  const larvaOn = useUi((s) => s.zukanGuestLarva);
-  const setLarva = useUi((s) => s.setZukanGuestLarva);
+  const altOn = useUi((s) => s.zukanGuestAlt);
+  const setAlt = useUi((s) => s.setZukanGuestAlt);
   const v = VISITORS[id];
-  // ガ・蚊・ハエは おとなと 幼虫を 切りかえて 見られる（幼虫は にわには 来ないので ずかんでだけ）
-  const larva = larvaOn && !!v.larvaFacts;
-  const facts = larva ? v.larvaFacts! : v.facts;
+  // ガ・蚊・ハエは おとなと 幼虫を 切りかえて 見られる（幼虫は にわには 来ないので ずかんでだけ）。
+  // 幼虫で 来る サドルバックキャタピラーは 逆に、ふだんが 幼虫で、おとなは ずかんでだけ
+  const altFacts = v.larvaFacts ?? v.adultFacts;
+  const alt = altOn && !!altFacts;
+  const facts = alt ? altFacts! : v.facts;
+  // ふだんの すがたと ずかんでだけの すがた（タブは 左が ふだん）
+  const tabs = v.adultFacts
+    ? ([
+        [false, '{幼虫|ようちゅう}', 'larva'],
+        [true, 'おとな', 'adult'],
+      ] as const)
+    : ([
+        [false, 'おとな', 'adult'],
+        [true, '{幼虫|ようちゅう}', 'larva'],
+      ] as const);
   return (
     <div className="hud" data-testid="guest-detail">
       <div className="hud-row top">
@@ -159,22 +171,17 @@ function GuestDetail({ id }: { id: VisitorId }) {
       </div>
       <div className="hud-spacer" />
       <DetailSheet key={`guest-${id}`}>
-        {v.larvaFacts ? (
+        {altFacts ? (
           <div className="stage-tabs">
-            {(
-              [
-                [false, 'おとな', 'adult'],
-                [true, '{幼虫|ようちゅう}', 'larva'],
-              ] as const
-            ).map(([on, label, tid]) => (
+            {tabs.map(([on, label, tid]) => (
               <button
                 key={tid}
-                className={`part-chip${larva === on ? ' on' : ''}`}
+                className={`part-chip${alt === on ? ' on' : ''}`}
                 data-testid={`guest-stage-${tid}`}
                 onClick={() => {
                   audio.play('tap');
                   speak(label);
-                  setLarva(on);
+                  setAlt(on);
                 }}
               >
                 <Ruby text={label} />

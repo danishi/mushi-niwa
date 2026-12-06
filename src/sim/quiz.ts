@@ -332,7 +332,8 @@ function safetyQuestion(rand: Rand): Question | null {
   const right = VISITOR_ORDER.filter((id) => VISITORS[id].safety === true);
   const wrong = VISITOR_ORDER.filter((id) => {
     const v = VISITORS[id];
-    return !v.safety && v.react !== 'warn' && !v.abroad;
+    // さわると くさい しるを 出す ヤスデも、さわって よい 子には しない
+    return !v.safety && !v.irritant && v.react !== 'warn' && !v.abroad;
   });
   if (right.length === 0 || wrong.length < 2) return null;
   const id = pickOne(right, rand);

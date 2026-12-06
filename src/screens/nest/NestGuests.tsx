@@ -31,7 +31,7 @@ type AnimRef = { current: CreatureAnim };
 /** 地面の 上を 通らない おきゃくさん：ミミズ（土の 中）、アリの なかま（巣の アリと まぎらわしい） */
 const NOT_ON_SURFACE = new Set<VisitorId>(['mimizu', 'kurooari', 'hiari', 'sashihariari', 'burudogguari', 'guntaiari', 'hakiriari']);
 /** ゆっくり 歩く 子 */
-const SLOW = new Set<string>(['katatsumuri', 'nanafushi', 'dangomushi', 'marukubi']);
+const SLOW = new Set<string>(['katatsumuri', 'nanafushi', 'dangomushi', 'marukubi', 'saddleback', 'yakeyasude']);
 
 type Passer =
   | { kind: 'species'; id: SpeciesId; name: string; facts: string[] }

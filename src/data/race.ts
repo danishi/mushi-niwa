@@ -60,6 +60,8 @@ export const VISITOR_RACE: Record<VisitorId, RacerTraits | null> = {
   // ヨナグニサン・イラガの おとなは くちが なく、なにも たべない
   yonagunisan: { style: 'fly' },
   iraga: { style: 'fly' },
+  // イラガの なかまの 幼虫は ナメクジの ように すべって すすむ
+  saddleback: { style: 'slow' },
   shiokara: { style: 'fly' },
   akiakane: { style: 'fly' },
   oniyanma: { style: 'fly', pace: 1.04 },
@@ -91,6 +93,8 @@ export const VISITOR_RACE: Record<VisitorId, RacerTraits | null> = {
   enmakorogi: { style: 'hop' },
   dangomushi: { style: 'slow' },
   mimizu: { style: 'slow', rain: true },
+  // ヤスデは 雨が つづくと たくさん 出て くる
+  yakeyasude: { style: 'slow', rain: true },
   jorougumo: { style: 'walk' },
   // アシダカグモは 家の 中で いちばん はやく 走る クモの ひとつ
   ashidakagumo: { style: 'walk', pace: 1.08 },

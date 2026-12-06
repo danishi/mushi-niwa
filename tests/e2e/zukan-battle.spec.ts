@@ -114,3 +114,20 @@ test('zukan shows a moth visitor as an adult and as a caterpillar', async ({ pag
   await page.getByTestId('guest-stage-adult').tap();
   await expect(page.getByTestId('guest-facts')).toContainText('みつを すう');
 });
+
+test('zukan shows the saddleback caterpillar as a larva first and its moth on the second tab', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const m = (window as unknown as { __mushi: Hooks & { progress: { getState: () => { foundVisitor: (id: string) => void } } } }).__mushi;
+    m.progress.getState().foundVisitor('saddleback');
+    m.ui.getState().go('zukan');
+  });
+  await settled(page);
+  await page.getByTestId('tab-guest').tap();
+  await page.getByTestId('guest-saddleback').tap();
+  // にわに 来るのは 幼虫なので、ふだんは 幼虫。おとなは ずかんでだけ
+  await expect(page.getByTestId('guest-stage-larva')).toHaveClass(/on/);
+  await expect(page.getByTestId('guest-facts')).toContainText('サドル');
+  await page.getByTestId('guest-stage-adult').tap();
+  await expect(page.getByTestId('guest-facts')).toContainText('こげちゃいろ');
+});

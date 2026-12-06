@@ -10,10 +10,10 @@ import { loft, mergedGeo, shapeGeo, shapedTube, shellGeo as loftShell, abdomenY,
 import { Antenna, CompoundEye, JumpLeg, Leg, LiteContext, Part, type AntennaKind, type JumpLegSpec, type LegSpec } from './parts';
 import { Ashidakagumo, Gohonzuno, Herakuresu, Kabakikomachigumo, Kurodokushibogumo, Ooenmahanmyou, Ruburon, Tarantula } from './exotics';
 import { GiantCentipede } from './predators';
-import { Dangomushi, Mimizu } from './soil';
+import { Dangomushi, Mimizu, Yakeyasude } from './soil';
 import { Afurikamitsubachi, Amagaeru, Kirigirisu, Konohamushi, Mitsubachi, Tamamushi } from './familiar';
 import { MiyamaKuwagata } from './kuwagata';
-import { Iraga, IragaLarva, Oosukashiba, OosukashibaLarva, Yonagunisan, YonagunisanLarva } from './moths';
+import { Iraga, IragaLarva, Oosukashiba, OosukashibaLarva, SaddlebackLarva, SaddlebackMoth, Yonagunisan, YonagunisanLarva } from './moths';
 import { Boufura, Hirozukinbae, Hitosujishimaka, Uji } from './flies';
 
 /**
@@ -1694,6 +1694,9 @@ export const VISITOR_MODELS = {
   hitosujishimaka: Hitosujishimaka,
   hirozukinbae: Hirozukinbae,
   kirigirisu: Kirigirisu,
+  // サドルバックキャタピラーは 幼虫の すがたで 来る（おとなは VISITOR_ADULTS）
+  saddleback: SaddlebackLarva,
+  yakeyasude: Yakeyasude,
 } as const;
 
 /** ガ・蚊・ハエの 幼虫（ずかんでだけ 見られる。にわには おとなだけが 来る） */
@@ -1703,4 +1706,9 @@ export const VISITOR_LARVAE: Partial<Record<VisitorId, (p: { anim: AnimRef }) =>
   iraga: IragaLarva,
   hitosujishimaka: Boufura,
   hirozukinbae: Uji,
+};
+
+/** 幼虫の すがたで 来る 子の おとな（ずかんでだけ 見られる） */
+export const VISITOR_ADULTS: Partial<Record<VisitorId, (p: { anim: AnimRef }) => ReactElement>> = {
+  saddleback: SaddlebackMoth,
 };

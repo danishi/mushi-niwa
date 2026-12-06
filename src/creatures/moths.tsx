@@ -2,15 +2,16 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GEO, mat, SURF, type MatOpts } from '../three/materials';
-import { fuzzTexture, grainBump, paint, ringPaint } from '../three/textures';
+import { fuzzTexture, grainBump, paint, ringPaint, skinNormal } from '../three/textures';
 import type { CreatureAnim } from './anim';
 import { larvaReach, M, useBodyMotion } from './common';
-import { bodyGeo, segmentGeo, shapeGeo } from './geom';
+import { bodyGeo, loft, mergedGeo, segmentGeo, shapedTube, shapeGeo } from './geom';
 import { Antenna, CompoundEye, Leg, Part, type LegSpec } from './parts';
 
 /**
  * にわの おきゃくさんの ガ（docs/visitors-research-11.md）：オオスカシバ・ヨナグニサン・イラガ。
  * にわには おとなだけが 来て、幼虫の すがたは ずかんでだけ 見られる（VISITOR_LARVAE）。
+ * サドルバックキャタピラー（docs/visitors-research-13.md）だけは 逆で、にわには 幼虫が 来て、おとなは ずかんでだけ（VISITOR_ADULTS）。
  * anim.flap: とぶ・はばたく、anim.spray: タップされた ときの 反応
  */
 type AnimRef = { current: CreatureAnim };
@@ -529,13 +530,60 @@ function iragaWing() {
   });
 }
 
-/** 黄色と 茶色の 小さな ガ。ずんぐりした 毛の 多い からだ。夜に 明かりに 来る */
-export function Iraga({ anim }: { anim: AnimRef }) {
+/** サドルバックキャタピラーの おとなの 前ばね：こげ茶の ビロードに シナモン色の むら、先に 白い 点 1〜3 こ、内がわの まん中に 1 こ（docs/visitors-research-13.md） */
+function saddlebackWing() {
+  return wingCanvas('saddleback-fore', IRAGA_FORE_BOX, (g, X, Y, L, s) => {
+    g.fillStyle = '#3a2418';
+    g.fillRect(0, 0, s, s);
+    // シナモン色の むら（つけねと まん中）
+    for (const [x, y, r] of [
+      [0.05, -0.02, 0.05],
+      [0.16, 0.0, 0.035],
+      [0.22, -0.06, 0.03],
+    ] as const) {
+      const grd = g.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), L(r));
+      grd.addColorStop(0, 'rgba(140,86,50,0.4)');
+      grd.addColorStop(1, 'rgba(150,92,52,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, s, s);
+    }
+    g.fillStyle = '#f2ece0';
+    for (const [x, y, r] of [
+      [0.285, 0.035, 0.007],
+      [0.27, 0.02, 0.005],
+      [0.29, 0.012, 0.004],
+      [0.14, -0.075, 0.007],
+    ] as const) {
+      g.beginPath();
+      g.arc(X(x), Y(y), L(r), 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}
+
+/** イラガの なかま（イラガ科）の おとな：ずんぐりした 毛の 多い からだで、とまると はねを 屋根の ように たたむ */
+interface SlugMothLook {
+  key: string;
+  fur: string;
+  sheen: string;
+  head: string;
+  eye: string;
+  antenna: string;
+  leg: string;
+  fore: () => THREE.Texture;
+  hind: string;
+}
+
+const IRAGA_LOOK: SlugMothLook = { key: 'iraga', fur: '#e6c060', sheen: '#f8e0a0', head: '#d8ac50', eye: '#2a1a10', antenna: '#8a6a3a', leg: '#b88a44', fore: iragaWing, hind: '#d8b878' };
+/** 前ばねは こげ茶、後ろばねは クリーム色、からだも こげ茶（ふわふわ） */
+const SADDLEBACK_LOOK: SlugMothLook = { key: 'saddleback', fur: '#4a2e20', sheen: '#a87a58', head: '#3e261a', eye: '#120c08', antenna: '#5a3a26', leg: '#5a3a28', fore: saddlebackWing, hind: '#e6dcc4' };
+
+function SlugMoth({ anim, look }: { anim: AnimRef; look: SlugMothLook }) {
   const body = useBodyMotion(anim, 0.4);
   const wings = useRef<THREE.Group>(null);
-  const fur = useMemo<MatOpts>(() => ({ roughness: 1, sheen: 1, sheenColor: '#f8e0a0', map: fuzzTexture(), bumpMap: grainBump(66, 128), bumpScale: 2 }), []);
-  const foreMat = useMemo(() => mat('#ffffff', { map: iragaWing(), roughness: 0.9, sheen: 0.6, sheenColor: '#f8e8b0', side: THREE.DoubleSide }), []);
-  const hindMat = useMemo(() => mat('#d8b878', { roughness: 0.9, sheen: 0.6, sheenColor: '#f8e8b0', side: THREE.DoubleSide }), []);
+  const fur = useMemo<MatOpts>(() => ({ roughness: 1, sheen: 1, sheenColor: look.sheen, map: fuzzTexture(), bumpMap: grainBump(66, 128), bumpScale: 2 }), [look]);
+  const foreMat = useMemo(() => mat('#ffffff', { map: look.fore(), roughness: 0.9, sheen: 0.6, sheenColor: look.sheen, side: THREE.DoubleSide }), [look]);
+  const hindMat = useMemo(() => mat(look.hind, { roughness: 0.9, sheen: 0.6, sheenColor: look.sheen, side: THREE.DoubleSide }), [look]);
   useFrame(() => {
     const a = anim.current;
     if (wings.current) {
@@ -557,12 +605,12 @@ export function Iraga({ anim }: { anim: AnimRef }) {
   });
   return (
     <group ref={body} position={[0, 0.04, 0]}>
-      <Part geometry={bodyGeo('iragaBody', [[-0.15, 0, 0.015, -0.015], [-0.13, 0.035, 0.035, -0.035], [-0.05, 0.048, 0.048, -0.042], [0.03, 0.05, 0.05, -0.045], [0.08, 0.038, 0.04, -0.035], [0.1, 0.02, 0.02, -0.02]], { segs: [-0.13, -0.01, 5, 0.04] })} color="#e6c060" surface={fur} castShadow />
-      <Part geometry={GEO.sphere()} color="#d8ac50" surface={fur} position={[0, 0.0, 0.11]} scale={[0.03, 0.03, 0.026]} />
-      <CompoundEye position={[0.022, 0.0, 0.122]} size={0.012} color="#2a1a10" />
-      <CompoundEye position={[-0.022, 0.0, 0.122]} size={0.012} color="#2a1a10" />
-      <Antenna position={[0.01, 0.022, 0.125]} side={1} length={0.07} thick={0.004} kind="filiform" color="#8a6a3a" anim={anim} rotation={[-0.3, 0.5, 0]} />
-      <Antenna position={[-0.01, 0.022, 0.125]} side={-1} length={0.07} thick={0.004} kind="filiform" color="#8a6a3a" anim={anim} rotation={[-0.3, 0.5, 0]} />
+      <Part geometry={bodyGeo('iragaBody', [[-0.15, 0, 0.015, -0.015], [-0.13, 0.035, 0.035, -0.035], [-0.05, 0.048, 0.048, -0.042], [0.03, 0.05, 0.05, -0.045], [0.08, 0.038, 0.04, -0.035], [0.1, 0.02, 0.02, -0.02]], { segs: [-0.13, -0.01, 5, 0.04] })} color={look.fur} surface={fur} castShadow />
+      <Part geometry={GEO.sphere()} color={look.head} surface={fur} position={[0, 0.0, 0.11]} scale={[0.03, 0.03, 0.026]} />
+      <CompoundEye position={[0.022, 0.0, 0.122]} size={0.012} color={look.eye} />
+      <CompoundEye position={[-0.022, 0.0, 0.122]} size={0.012} color={look.eye} />
+      <Antenna position={[0.01, 0.022, 0.125]} side={1} length={0.07} thick={0.004} kind="filiform" color={look.antenna} anim={anim} rotation={[-0.3, 0.5, 0]} />
+      <Antenna position={[-0.01, 0.022, 0.125]} side={-1} length={0.07} thick={0.004} kind="filiform" color={look.antenna} anim={anim} rotation={[-0.3, 0.5, 0]} />
       <group ref={wings} position={[0, 0.05, 0.06]}>
         {[1, -1].map((s) => (
           <group key={s}>
@@ -575,12 +623,22 @@ export function Iraga({ anim }: { anim: AnimRef }) {
       </group>
       {[0, 1, 2].map((p) => (
         <group key={p} position={[0, -0.01, 0.08 - p * 0.03]}>
-          <Leg position={[0.025, 0, 0]} side={1} pair={p} spec={IRAGA_LEG} color="#b88a44" anim={anim} spread={0.35} />
-          <Leg position={[-0.025, 0, 0]} side={-1} pair={p} spec={IRAGA_LEG} color="#b88a44" anim={anim} spread={0.35} />
+          <Leg position={[0.025, 0, 0]} side={1} pair={p} spec={IRAGA_LEG} color={look.leg} anim={anim} spread={0.35} />
+          <Leg position={[-0.025, 0, 0]} side={-1} pair={p} spec={IRAGA_LEG} color={look.leg} anim={anim} spread={0.35} />
         </group>
       ))}
     </group>
   );
+}
+
+/** 黄色と 茶色の 小さな ガ。ずんぐりした 毛の 多い からだ。夜に 明かりに 来る */
+export function Iraga({ anim }: { anim: AnimRef }) {
+  return <SlugMoth anim={anim} look={IRAGA_LOOK} />;
+}
+
+/** サドルバックキャタピラーの おとな（ずかんでだけ 見られる）：こげ茶の ふわふわした ガ */
+export function SaddlebackMoth({ anim }: { anim: AnimRef }) {
+  return <SlugMoth anim={anim} look={SADDLEBACK_LOOK} />;
 }
 
 /** イラガの 幼虫：ずんぐり 平たい 黄みどりの からだに、せなかの 茶むらさきの もよう。とげの 生えた こぶが ならぶ（さわると いたい） */
@@ -641,4 +699,226 @@ const IRAGA_LARVA: LarvaLook = {
 
 export function IragaLarva({ anim }: { anim: AnimRef }) {
   return <Caterpillar anim={anim} look={IRAGA_LARVA} />;
+}
+
+/* ───────────── サドルバックキャタピラー（幼虫） ───────────── */
+
+/** 体の 軸（前が +z）。体長 0.3、はば 0.35・高さ 0.33（体長比）。うらは 平らな ナメクジ形 */
+const SB_Z0 = -0.15;
+const SB_Z1 = 0.15;
+const SB_SECTIONS = [
+  // 両はしは はば 0 で とじる
+  { z: SB_Z0, w: 0.0, top: 0.012, bottom: 0.004, mid: 0.008, nb: 4 },
+  { z: -0.146, w: 0.024, top: 0.03, bottom: 0.0, mid: 0.009, nb: 4 },
+  { z: -0.135, w: 0.04, top: 0.046, bottom: 0.0, mid: 0.012, nb: 4 },
+  { z: -0.095, w: 0.053, top: 0.06, bottom: 0.0, mid: 0.014, nb: 4 },
+  { z: 0.0, w: 0.056, top: 0.064, bottom: 0.0, mid: 0.015, nb: 4 },
+  { z: 0.09, w: 0.053, top: 0.06, bottom: 0.0, mid: 0.014, nb: 4 },
+  { z: 0.132, w: 0.04, top: 0.044, bottom: 0.0, mid: 0.012, nb: 4 },
+  { z: 0.146, w: 0.022, top: 0.028, bottom: 0.001, mid: 0.009, nb: 4 },
+  { z: SB_Z1, w: 0.0, top: 0.012, bottom: 0.004, mid: 0.008, nb: 4 },
+];
+
+/** ロフトの v（両はしが 細かい）から 体の z へ */
+const sbZ = (v: number) => SB_Z0 + (SB_Z1 - SB_Z0) * (0.5 - 0.5 * Math.cos(Math.PI * v));
+
+/**
+ * 皮ふの もよう（ロフトの UV に 1 画素ずつ）：まん中は あざやかな みどりで 白い ふちどり、前と 後ろは 茶色、
+ * せなかの まん中に 白い 輪の ある 茶むらさきの 鞍、おしりに クリーム色の にせの 目が 2 つ
+ */
+function saddlebackSkin() {
+  return paint('saddlebackSkin', 512, (g, s) => {
+    const img = g.createImageData(s, s);
+    const green = new THREE.Color('#6fb83a');
+    const greenTop = new THREE.Color('#86c844');
+    const brown = new THREE.Color('#5a3022');
+    const belly = new THREE.Color('#8c9a52');
+    const saddle = new THREE.Color('#5c2c2a');
+    const white = new THREE.Color('#f2efe0');
+    const eye = new THREE.Color('#e8e2b0');
+    const c = new THREE.Color();
+    const o = { r: 0, g: 0, b: 0 };
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const ss = THREE.MathUtils.smoothstep;
+    for (let y = 0; y < s; y++) {
+      const v = 1 - (y + 0.5) / s;
+      const zn = sbZ(v) / SB_Z1;
+      for (let x = 0; x < s; x++) {
+        const u = (x + 0.5) / s;
+        const th = -Math.PI / 2 + Math.PI * 2 * u;
+        const elev = Math.asin(Math.sin(th));
+        const side = Math.cos(th) >= 0 ? 1 : -1;
+        // 背中の まん中から 横への へだたり（0 が 背すじ）
+        const lat = (Math.PI / 2 - elev) * side;
+        // みどりの 毛布（まん中・すそより 上）。前と 後ろの はしは 茶色
+        const mantle = (1 - ss(Math.abs(zn), 0.56, 0.62)) * ss(elev, -0.12, -0.02);
+        c.copy(brown).lerp(green, mantle).lerp(greenTop, mantle * ss(elev, 0.6, 1.4) * 0.6);
+        // みどりの ふちの 白い 線
+        const edge = Math.abs(Math.abs(zn) - 0.6) < 0.022 && elev > -0.05 ? 1 : 0;
+        const skirtEdge = Math.abs(elev + 0.08) < 0.035 && Math.abs(zn) < 0.6 ? 1 : 0;
+        c.lerp(white, Math.max(edge, skirtEdge) * 0.85);
+        // 鞍：白い 輪の ある 茶むらさきの だ円
+        const d = Math.hypot((zn + 0.02) / 0.24, lat / 0.52);
+        if (d < 1.2) c.lerp(white, 1 - ss(d, 1.12, 1.2));
+        if (d < 1.0) c.copy(saddle).lerp(white, ss(d, 0.96, 1.0) * 0.5);
+        // にせの 目（おしりの 茶色の 上の クリーム色の 点）
+        const e = Math.hypot((zn + 0.82) / 0.1, (Math.abs(lat) - 0.42) / 0.18);
+        if (e < 1.1) c.lerp(eye, 1 - ss(e, 0.9, 1.1));
+        // うらは 平らな うすい みどり
+        c.lerp(belly, ss(-elev, 0.35, 0.6));
+        c.multiplyScalar(0.95 + rnd() * 0.08);
+        c.getRGB(o, THREE.SRGBColorSpace);
+        const k = (y * s + x) * 4;
+        img.data[k] = Math.min(255, o.r * 255);
+        img.data[k + 1] = Math.min(255, o.g * 255);
+        img.data[k + 2] = Math.min(255, o.b * 255);
+        img.data[k + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+  });
+}
+
+type Tubercle = { base: [number, number, number]; tip: [number, number, number]; r: number; spines: number; dark: boolean };
+
+/**
+ * とげの ある こぶ：前と 後ろの 1 対ずつの 大きな 角（とげは 黒）、おしりの 小さな 1 対、すその 小さな こぶ 5 対（とげは オレンジ）
+ */
+const SB_TUBERCLES: Tubercle[] = (() => {
+  const out: Tubercle[] = [];
+  for (const sx of [1, -1]) {
+    out.push({ base: [sx * 0.022, 0.048, 0.1], tip: [sx * 0.05, 0.104, 0.124], r: 0.0135, spines: 34, dark: true });
+    out.push({ base: [sx * 0.022, 0.048, -0.1], tip: [sx * 0.05, 0.1, -0.124], r: 0.0135, spines: 34, dark: true });
+    out.push({ base: [sx * 0.012, 0.022, -0.138], tip: [sx * 0.026, 0.036, -0.16], r: 0.007, spines: 10, dark: true });
+    for (let k = 0; k < 5; k++) {
+      const z = -0.072 + k * 0.036;
+      out.push({ base: [sx * 0.052, 0.02, z], tip: [sx * 0.078, 0.022, z + 0.002], r: 0.0062, spines: 12, dark: false });
+    }
+  }
+  return out;
+})();
+
+function tubercleGeo(t: Tubercle) {
+  const [bx, by, bz] = t.base;
+  const [tx, ty, tz] = t.tip;
+  const mid: [number, number, number] = [bx + (tx - bx) * 0.5, by + (ty - by) * 0.58, bz + (tz - bz) * 0.45];
+  return shapedTube([t.base, mid, t.tip], (k) => {
+    const r = t.r * (1 - 0.55 * k);
+    return [r, r];
+  }, 8, 8);
+}
+
+/** こぶの 上半分に 生えた 細い とげ（こぶの 軸から 外へ ひらく） */
+function spineGeos(list: Tubercle[], seed0: number) {
+  const out: THREE.BufferGeometry[] = [];
+  let seed = seed0;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const up = new THREE.Vector3(0, 1, 0);
+  const q = new THREE.Quaternion();
+  const m = new THREE.Matrix4();
+  for (const t of list) {
+    const dark = t.dark;
+    const b = new THREE.Vector3(...t.base);
+    const a = new THREE.Vector3(...t.tip).sub(b);
+    const axis = a.clone().normalize();
+    const n1 = new THREE.Vector3().crossVectors(axis, Math.abs(axis.y) < 0.9 ? up : new THREE.Vector3(1, 0, 0)).normalize();
+    const n2 = new THREE.Vector3().crossVectors(axis, n1);
+    for (let i = 0; i < t.spines; i++) {
+      const k = 0.35 + 0.65 * (i / t.spines);
+      const ang = rnd() * Math.PI * 2;
+      const radial = n1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(n2, Math.sin(ang));
+      const p = b.clone().addScaledVector(a, k).addScaledVector(radial, t.r * (1 - 0.55 * k) * 0.8);
+      // 外へ、すこし 先の ほうへ ひらく
+      const dir = radial.clone().multiplyScalar(0.8).addScaledVector(axis, 0.6).normalize();
+      const len = t.r * (dark ? 1.7 : 2.6) * (0.7 + rnd() * 0.5);
+      const g = new THREE.ConeGeometry(t.r * 0.09, len, 4, 1);
+      g.translate(0, len / 2, 0);
+      q.setFromUnitVectors(up, dir);
+      m.compose(p, q, new THREE.Vector3(1, 1, 1));
+      g.applyMatrix4(m);
+      out.push(g);
+    }
+    // 先の とげの ふさ
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2 + rnd();
+      const dir = axis.clone().addScaledVector(n1.clone().multiplyScalar(Math.cos(ang)).addScaledVector(n2, Math.sin(ang)), 0.7).normalize();
+      const len = t.r * 2;
+      const g = new THREE.ConeGeometry(t.r * 0.09, len, 4, 1);
+      g.translate(0, len / 2, 0);
+      q.setFromUnitVectors(up, dir);
+      m.compose(b.clone().add(a), q, new THREE.Vector3(1, 1, 1));
+      g.applyMatrix4(m);
+      out.push(g);
+    }
+  }
+  return out;
+}
+
+/** 前の 角・後ろの 角・すそ の 3 組（さわると 角を ひらいて とげを かまえる） */
+const sbGroup = (t: Tubercle) => (t.dark ? (t.base[2] > 0 ? 'front' : 'rear') : 'skirt');
+
+function sbTubercleGeo(group: 'front' | 'rear' | 'skirt') {
+  return mergedGeo(`sbTubercle:${group}`, () => SB_TUBERCLES.filter((t) => sbGroup(t) === group).map(tubercleGeo));
+}
+
+function sbSpineGeo(group: 'front' | 'rear' | 'skirt') {
+  return mergedGeo(`sbSpine:${group}`, () => spineGeos(SB_TUBERCLES.filter((t) => sbGroup(t) === group), group.length * 13 + 5));
+}
+
+/**
+ * サドルバックキャタピラー：ナメクジの ように すべって 進む イラガ科の 幼虫。
+ * anim.spray（タップ）: からだを そらせて 前後の 角を ひらき、とげを かまえる（にげない）
+ */
+export function SaddlebackLarva({ anim }: { anim: AnimRef }) {
+  const body = useBodyMotion(anim, 0.15, true);
+  const flex = useRef<THREE.Group>(null);
+  const front = useRef<THREE.Group>(null);
+  const rear = useRef<THREE.Group>(null);
+  const skirt = useRef<THREE.Group>(null);
+  const skin = useMemo(() => mat('#ffffff', { map: saddlebackSkin(), roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.35, normalMap: skinNormal(2, 1.4), normalScale: 0.35 }), []);
+  const geo = loft('saddleback', SB_SECTIONS, {
+    rings: 48,
+    radial: 40,
+    // 節の かすかな くびれ（背中だけ）
+    displace: (p) => {
+      if (p.y > 0.03) p.y -= 0.0018 * (0.5 + 0.5 * Math.cos((p.z / 0.3) * Math.PI * 2 * 9));
+    },
+  });
+  useFrame(() => {
+    const a = anim.current;
+    const k = THREE.MathUtils.clamp(Math.max(a.spray, a.startle * 0.5), 0, 1);
+    // すべる ときは からだが のびちぢみ する 波
+    const glide = Math.sin(a.gait * 1.2) * 0.035 * a.walk;
+    if (flex.current) flex.current.scale.set(1 + 0.04 * k, 1 + 0.1 * k - glide * 0.5, 1 - 0.06 * k + glide);
+    // 角を 前後へ ひらき、すその とげを たてる
+    if (front.current) front.current.rotation.x = 0.45 * k;
+    if (rear.current) rear.current.rotation.x = -0.45 * k;
+    if (skirt.current) skirt.current.scale.set(1 + 0.15 * k, 1 + 0.25 * k, 1);
+  });
+  return (
+    <group ref={body}>
+      <group ref={flex}>
+        <mesh geometry={geo} material={skin} castShadow receiveShadow />
+        {/* 小さな 頭は 体の 前の 下に かくれて いる */}
+        <M color="#4a2a1a" surface={SURF.chitin(0.4)} position={[0, 0.008, 0.142]} scale={[0.012, 0.009, 0.01]} />
+        <group ref={front} position={[0, 0.05, 0.104]}>
+          <group position={[0, -0.05, -0.104]}>
+            <M geo={sbTubercleGeo('front')} color="#6a3a22" surface={SURF.softSkin()} castShadow />
+            <M geo={sbSpineGeo('front')} color="#1e1612" surface={{ roughness: 0.4 }} />
+          </group>
+        </group>
+        <group ref={rear} position={[0, 0.05, -0.104]}>
+          <group position={[0, -0.05, 0.104]}>
+            <M geo={sbTubercleGeo('rear')} color="#6a3a22" surface={SURF.softSkin()} castShadow />
+            <M geo={sbSpineGeo('rear')} color="#1e1612" surface={{ roughness: 0.4 }} />
+          </group>
+        </group>
+        <group ref={skirt}>
+          <M geo={sbTubercleGeo('skirt')} color="#6a7a34" surface={SURF.softSkin()} />
+          <M geo={sbSpineGeo('skirt')} color="#d8862a" surface={{ roughness: 0.5 }} />
+        </group>
+      </group>
+    </group>
+  );
 }
