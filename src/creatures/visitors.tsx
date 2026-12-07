@@ -3,11 +3,11 @@ import { useMemo, useRef, type ReactElement } from 'react';
 import * as THREE from 'three';
 import type { VisitorId } from '../data/visitors';
 import { GEO, mat, sharedGeo, SURF, type MatOpts } from '../three/materials';
-import { grainBump, monshiroWing, veinWing, paint, ringPaint, striaeNormal } from '../three/textures';
+import { cicadaWing, grainBump, pierisWing, veinWing, paint, ringPaint, striaeNormal } from '../three/textures';
 import { newAnim, type CreatureAnim } from './anim';
 import { M, useBodyMotion } from './common';
-import { loft, mergedGeo, shapeGeo, shapedTube, shellGeo as loftShell, abdomenY, abdomenZ, bodyGeo, saddleGeo, shieldGeo, elytronHalf, spiderAbdomen, spiderLeg } from './geom';
-import { Antenna, CompoundEye, JumpLeg, Leg, LiteContext, Part, type AntennaKind, type JumpLegSpec, type LegSpec } from './parts';
+import { cachedTube, curvedShapeGeo, loft, mergedGeo, shapeGeo, shapedTube, shellGeo as loftShell, abdomenY, abdomenZ, bodyGeo, saddleGeo, shieldGeo, elytronHalf, spiderAbdomen, spiderLeg } from './geom';
+import { Antenna, butterflyWingAngle, CompoundEye, JumpLeg, Leg, LiteContext, Part, type AntennaKind, type JumpLegSpec, type LegSpec } from './parts';
 import { Ashidakagumo, Gohonzuno, Herakuresu, Kabakikomachigumo, Kurodokushibogumo, Ooenmahanmyou, Ruburon, Tarantula } from './exotics';
 import { GiantCentipede } from './predators';
 import { Dangomushi, Mimizu, Yakeyasude } from './soil';
@@ -105,65 +105,112 @@ export function Shiokara({ anim }: { anim: AnimRef }) {
 
 /* ───────────── モンシロチョウ ───────────── */
 
+// 形の 座標：x が 外、y が 前。前ばねは 先が とがり ぎみ、後ろばねは まるい
 const pierisFore = (s: THREE.Shape) => {
   s.moveTo(0, 0);
-  s.bezierCurveTo(0.2, 0.25, 0.6, 0.5, 0.9, 0.48);
-  s.bezierCurveTo(0.95, 0.25, 0.8, 0.02, 0.45, -0.1);
-  s.lineTo(0, -0.04);
+  s.bezierCurveTo(0.22, 0.2, 0.62, 0.48, 0.93, 0.5);
+  s.bezierCurveTo(0.99, 0.36, 0.9, 0.12, 0.66, -0.08);
+  s.bezierCurveTo(0.45, -0.1, 0.2, -0.07, 0, -0.04);
 };
 const pierisHind = (s: THREE.Shape) => {
-  s.moveTo(0, -0.03);
-  s.bezierCurveTo(0.35, 0.0, 0.62, -0.18, 0.55, -0.45);
-  s.bezierCurveTo(0.4, -0.6, 0.1, -0.45, 0, -0.18);
+  s.moveTo(0, -0.02);
+  s.bezierCurveTo(0.3, 0.02, 0.56, -0.12, 0.6, -0.3);
+  s.bezierCurveTo(0.64, -0.5, 0.4, -0.62, 0.22, -0.56);
+  s.bezierCurveTo(0.08, -0.5, 0, -0.3, 0, -0.02);
 };
 
+const boxOf = (g: THREE.BufferGeometry): [number, number, number, number] => {
+  if (!g.boundingBox) g.computeBoundingBox();
+  const b = g.boundingBox!;
+  return [b.min.x, b.min.y, b.max.x, b.max.y];
+};
+
+/** はねは 表と 裏で もようが ちがう（とまって はねを とじると 裏が 見える） */
 function PierisWing({ anim, side }: { anim: AnimRef; side: 1 | -1 }) {
   const ref = useRef<THREE.Group>(null);
-  const fore = shapeGeo('pierisFore', pierisFore);
-  const hind = shapeGeo('pierisHind', pierisHind);
-  const foreMat = useMemo(() => mat('#ffffff', { ...SURF.scales(), map: monshiroWing('fore'), side: THREE.DoubleSide }), []);
-  const hindMat = useMemo(() => mat('#ffffff', { ...SURF.scales(), map: monshiroWing('hind'), side: THREE.DoubleSide }), []);
+  // ゆるく ふくらんだ はね（板の ように 見えない）
+  const fore = curvedShapeGeo('pierisFore2', pierisFore, (u, v) => -0.035 * Math.sin(Math.PI * v) * (0.3 + 0.7 * u));
+  const hind = curvedShapeGeo('pierisHind2', pierisHind, (u, v) => -0.03 * Math.sin(Math.PI * v) * (0.3 + 0.7 * u));
+  const mats = useMemo(() => {
+    const m = (which: 'fore' | 'hind', face: 'upper' | 'under', g: THREE.BufferGeometry) =>
+      mat('#ffffff', { ...SURF.scales(), map: pierisWing(which, face, boxOf(g)), side: face === 'under' ? THREE.FrontSide : THREE.BackSide });
+    return { foreUp: m('fore', 'upper', fore), foreDown: m('fore', 'under', fore), hindUp: m('hind', 'upper', hind), hindDown: m('hind', 'under', hind) };
+  }, [fore, hind]);
   useFrame(() => {
-    const a = anim.current;
-    const flap = Math.sin(a.t * 14) * 0.9 * a.flap + (1 - a.flap) * (1.2 + Math.sin(a.t * 1.3) * 0.15);
-    if (ref.current) ref.current.rotation.z = 0.1 + flap;
+    if (ref.current) ref.current.rotation.z = butterflyWingAngle(anim.current, 14, 0.9);
   });
   return (
-    <group position={[side * 0.02, 0.05, 0.04]} scale={[side, 1, 1]}>
+    <group position={[side * 0.014, 0.068, 0.066]} scale={[side, 1, 1]}>
       <group ref={ref}>
-        <group rotation={[Math.PI / 2, 0, 0]} scale={0.55}>
-          <mesh geometry={fore} material={foreMat} />
-          <mesh geometry={hind} material={hindMat} position={[0, 0, 0.002]} />
+        <group rotation={[Math.PI / 2, 0, 0]} scale={0.5}>
+          {/* 前の 面（下・外がわ）が 裏、うしろの 面が 表 */}
+          <mesh geometry={fore} material={mats.foreDown} castShadow />
+          <mesh geometry={fore} material={mats.foreUp} />
+          <group position={[0.02, -0.02, 0.003]}>
+            <mesh geometry={hind} material={mats.hindDown} castShadow />
+            <mesh geometry={hind} material={mats.hindUp} />
+          </group>
         </group>
       </group>
     </group>
   );
 }
 
-const PIERIS_LEG: LegSpec = { femur: 0.045, tibia: 0.05, tarsus: 0.035, thick: 0.004, tarsi: 3 };
+const PIERIS_LEG: LegSpec = { femur: 0.042, tibia: 0.048, tarsus: 0.034, thick: 0.004, tarsi: 4 };
 
+const pierisThoraxGeo = () =>
+  bodyGeo('pierisThorax', [[-0.006, 0.01, 0.018, -0.008], [0.02, 0.026, 0.036, -0.026], [0.06, 0.031, 0.04, -0.03], [0.095, 0.026, 0.032, -0.024], [0.115, 0.012, 0.016, -0.01]], { nb: 1.6 });
+const pierisAbdomenGeo = () =>
+  bodyGeo('pierisAbdomen', [[-0.205, 0, 0.002, 0], [-0.195, 0.01, 0.012, -0.009], [-0.13, 0.021, 0.024, -0.02], [-0.05, 0.025, 0.028, -0.024], [-0.005, 0.021, 0.024, -0.02], [0.012, 0.012, 0.014, -0.01]], { segs: [-0.19, -0.005, 7, 0.06] });
+
+/** モンシロチョウ（メス）：灰黒色の 毛の 生えた 胸と 腹、表と 裏で ちがう はね、先が ふくらむ 触角、まいた 口 */
 export function Monshiro({ anim }: { anim: AnimRef }) {
   const body = useBodyMotion(anim, 0);
-  const fur = useMemo(() => ({ roughness: 0.85, sheen: 0.5, sheenColor: '#cfcab8' }), []);
+  const fur = useMemo(() => ({ roughness: 0.85, sheen: 0.8, sheenColor: '#e8e6dc', bumpMap: grainBump(23, 96), bumpScale: 1 }), []);
+  const coil = useMemo(
+    () =>
+      cachedTube(
+        'pierisCoil',
+        Array.from({ length: 12 }, (_, i) => {
+          const a = i * 0.62;
+          const r = 0.014 * (1 - i / 14);
+          return [0, -Math.sin(a) * r, Math.cos(a) * r] as [number, number, number];
+        }),
+        0.0026,
+        0.0018,
+        24,
+        4,
+      ),
+    [],
+  );
   return (
     <group ref={body}>
-      <Part geometry={GEO.sphere()} color="#2b2a28" surface={fur} position={[0, 0.04, 0.06]} scale={[0.035, 0.035, 0.06]} castShadow />
-      <Part geometry={abdomenY(7)} color="#3a3834" surface={fur} position={[0, 0.03, -0.08]} rotation={[Math.PI / 2, 0, 0]} scale={[0.03, 0.12, 0.03]} />
-      <M color="#2b2a28" surface={fur} position={[0, 0.045, 0.13]} scale={0.026} />
-      <CompoundEye position={[0.018, 0.05, 0.14]} size={0.014} color="#5b5a3a" />
-      <CompoundEye position={[-0.018, 0.05, 0.14]} size={0.014} color="#5b5a3a" />
-      <Antenna position={[0.01, 0.07, 0.14]} side={1} length={0.14} thick={0.004} kind="clubbed" color="#2b2a28" anim={anim} rotation={[0.2, 0.25, 0]} />
-      <Antenna position={[-0.01, 0.07, 0.14]} side={-1} length={0.14} thick={0.004} kind="clubbed" color="#2b2a28" anim={anim} rotation={[0.2, 0.25, 0]} />
+      <group position={[0, 0.045, 0]}>
+        <Part geometry={pierisThoraxGeo()} color="#3c3b38" surface={fur} castShadow />
+        <Part geometry={pierisAbdomenGeo()} color="#46443f" surface={fur} position={[0, 0.002, 0]} />
+        {/* 頭：毛に おおわれ、大きな 複眼、前へ つき出る 下くちびるの ひげ */}
+        <Part geometry={GEO.sphere()} color="#2f2e2b" surface={fur} position={[0, 0.004, 0.13]} scale={[0.022, 0.021, 0.02]} />
+        <CompoundEye position={[0.016, 0.008, 0.136]} size={0.0145} color="#7c8460" />
+        <CompoundEye position={[-0.016, 0.008, 0.136]} size={0.0145} color="#7c8460" />
+        {[1, -1].map((s) => (
+          <M key={s} geo={GEO.cone()} color="#d8d6cc" surface={fur} position={[s * 0.005, -0.008, 0.155]} rotation={[Math.PI / 2 + 0.35, 0, 0]} scale={[0.005, 0.03, 0.005]} />
+        ))}
+        <mesh geometry={coil} material={M_COIL()} position={[0, -0.014, 0.142]} />
+        <Antenna position={[0.007, 0.022, 0.14]} side={1} length={0.15} thick={0.0028} kind="clubbed" color="#2b2a28" anim={anim} rotation={[0.35, 0.28, 0]} />
+        <Antenna position={[-0.007, 0.022, 0.14]} side={-1} length={0.15} thick={0.0028} kind="clubbed" color="#2b2a28" anim={anim} rotation={[0.35, 0.28, 0]} />
+      </group>
       <PierisWing anim={anim} side={1} />
       <PierisWing anim={anim} side={-1} />
       {[0, 1, 2].map((p) =>
         [1, -1].map((s) => (
-          <Leg key={`${p}${s}`} position={[s * 0.012, 0.02, 0.09 - p * 0.028]} side={s as 1 | -1} pair={p} spec={PIERIS_LEG} color="#2b2a28" anim={anim} spread={0.15} />
+          <Leg key={`${p}${s}`} position={[s * 0.012, 0.028, 0.1 - p * 0.026]} side={s as 1 | -1} pair={p} spec={PIERIS_LEG} color="#3a3835" anim={anim} spread={0.15} />
         )),
       )}
     </group>
   );
 }
+
+const M_COIL = () => mat('#3b342a', { roughness: 0.4 });
 
 /* ───────────── トノサマバッタ ───────────── */
 
@@ -231,73 +278,118 @@ export function Tonosama({ anim }: { anim: AnimRef }) {
 
 /* ───────────── アブラゼミ ───────────── */
 
-const cicadaWing = (s: THREE.Shape) => {
+// はねの 形の 座標：x が つけねから 先、y が 前の ふち（たたむと 外がわの 下に なる）
+const cicadaFore = (s: THREE.Shape) => {
   s.moveTo(0, 0);
-  s.bezierCurveTo(0.25, 0.1, 0.8, 0.12, 1, 0.02);
-  s.bezierCurveTo(0.85, -0.12, 0.35, -0.12, 0, -0.04);
+  s.bezierCurveTo(0.2, 0.1, 0.6, 0.19, 0.9, 0.16);
+  s.bezierCurveTo(1.02, 0.11, 1.0, -0.04, 0.86, -0.08);
+  s.bezierCurveTo(0.6, -0.12, 0.25, -0.07, 0, -0.02);
+};
+const cicadaHind = (s: THREE.Shape) => {
+  s.moveTo(0, 0);
+  s.bezierCurveTo(0.25, 0.07, 0.6, 0.11, 0.82, 0.06);
+  s.bezierCurveTo(0.9, 0.0, 0.8, -0.12, 0.6, -0.14);
+  s.bezierCurveTo(0.35, -0.15, 0.12, -0.08, 0, -0.03);
 };
 
-const CICADA_LEG: LegSpec = { femur: 0.045, tibia: 0.045, tarsus: 0.03, thick: 0.008, tarsi: 3 };
+const CICADA_LEG: LegSpec = { femur: 0.045, tibia: 0.048, tarsus: 0.03, thick: 0.009, tarsi: 3 };
 
 interface CicadaLook {
+  kind: 'abura' | 'minmin';
   /** 頭・胸の 地の 色 */
   body: string;
   /** 腹の 色 */
   abdomen: string;
   eye: string;
-  /** はねの 材質（アブラゼミは すけない 茶色、ミンミンゼミは すきとおる） */
-  wing: () => THREE.Material;
-  /** 頭・胸の もよう（[位置, 大きさ, 色]） */
-  marks: Array<[[number, number, number], [number, number, number], string]>;
+  /** 胸の もよう（中胸の X の もり上がり・前胸の ふちどり）の 色 */
+  mark: string;
   /** 腹の 白い 粉（ミンミンゼミ） */
   powder?: string;
 }
 
+const cicadaHeadGeo = () =>
+  bodyGeo('cicadaHead', [[0.125, 0.03, 0.02, -0.018], [0.14, 0.052, 0.026, -0.026], [0.158, 0.05, 0.022, -0.03], [0.172, 0.034, 0.014, -0.028], [0.18, 0.012, 0.004, -0.016]], { nt: 1.6, nb: 2 });
+const cicadaProGeo = () =>
+  bodyGeo('cicadaPro', [[0.08, 0.05, 0.05, -0.03], [0.1, 0.058, 0.044, -0.03], [0.125, 0.048, 0.034, -0.026], [0.135, 0.034, 0.02, -0.018]], { nt: 2.4, nb: 2 });
+const cicadaMesoGeo = () =>
+  bodyGeo('cicadaMeso', [[-0.02, 0.026, 0.02, -0.02], [0.0, 0.044, 0.048, -0.032], [0.04, 0.05, 0.06, -0.036], [0.075, 0.048, 0.052, -0.034], [0.09, 0.03, 0.03, -0.02]], { nt: 1.8 });
+const cicadaAbdomenGeo = () =>
+  bodyGeo('cicadaAbdomen', [[-0.175, 0, 0.004, -0.004], [-0.165, 0.014, 0.014, -0.016], [-0.12, 0.038, 0.036, -0.036], [-0.06, 0.05, 0.044, -0.044], [-0.01, 0.048, 0.04, -0.04], [0.01, 0.036, 0.03, -0.03]], { segs: [-0.16, 0.0, 6, 0.06] });
+
+/**
+ * セミ（アブラゼミ・ミンミンゼミ）。はばの 広い 頭の 左右に 目、前胸の ふちどり、中胸の X の もり上がり、
+ * 先が 細く なる 腹。はねは 腹より ながく、とまると 背中で 屋根の ように たたむ。
+ */
 function Cicada({ anim, look }: { anim: AnimRef; look: CicadaLook }) {
   const body = useBodyMotion(anim, 0);
   const wings = useRef<THREE.Group>(null);
-  const geo = shapeGeo('cicadaWing', cicadaWing);
-  const wingMat = useMemo(look.wing, [look]);
+  const fore = curvedShapeGeo('cicadaFore2', cicadaFore, (u, v) => -0.04 * Math.sin(Math.PI * v) * (0.4 + 0.6 * u));
+  const hind = curvedShapeGeo('cicadaHind2', cicadaHind, (_u, v) => -0.03 * Math.sin(Math.PI * v));
+  const wm = useMemo(() => {
+    const clear = look.kind === 'minmin';
+    const m = (which: 'fore' | 'hind', g: THREE.BufferGeometry) =>
+      clear
+        ? mat('#ffffff', { map: cicadaWing('minmin', which, boxOf(g)), opacity: 0.92, side: THREE.DoubleSide, depthWrite: false, roughness: 0.12, envMapIntensity: 1.4 })
+        : mat('#ffffff', { map: cicadaWing('abura', which, boxOf(g)), side: THREE.DoubleSide, roughness: 0.42, clearcoat: 0.3 });
+    return { fore: m('fore', fore), hind: m('hind', hind) };
+  }, [look, fore, hind]);
   useFrame(() => {
     const a = anim.current;
     if (wings.current) {
-      // とまっている ときは 背中で 屋根のように たたみ、飛ぶ ときは ひらいて はばたく
+      // とまっている ときは 背中で 屋根の ように たたみ、飛ぶ ときは 横へ ひらいて はばたく
       const open = a.flap;
-      wings.current.children.forEach((c, i) => {
-        const s = i === 0 ? 1 : -1;
-        c.rotation.y = s * open * 0.9;
-        c.rotation.z = s * (0.35 + Math.sin(a.t * 50) * 0.4 * open);
+      wings.current.children.forEach((c) => {
+        const k = c.children[0] as THREE.Object3D;
+        k.rotation.y = -open * 1.15;
+        k.rotation.z = open * Math.sin(a.t * 50) * 0.45;
       });
     }
   });
+  const chitin = SURF.chitin(0.5);
   return (
     <group ref={body}>
-      {/* 頭（はばが ひろく、目が 左右に はなれる） */}
-      <Part geometry={GEO.sphere()} color={look.body} surface={SURF.chitin(0.5)} position={[0, 0.05, 0.15]} scale={[0.055, 0.03, 0.03]} />
-      <CompoundEye position={[0.055, 0.06, 0.15]} size={0.018} color={look.eye} />
-      <CompoundEye position={[-0.055, 0.06, 0.15]} size={0.018} color={look.eye} />
-      {/* 胸 */}
-      <Part geometry={shieldGeo()} color={look.body} surface={SURF.chitin(0.6)} position={[0, 0.055, 0.07]} scale={[0.055, 0.04, 0.065]} castShadow />
-      {look.marks.map(([p, sc, c], i) => (
-        <M key={i} geo={GEO.sphere()} color={c} position={p} scale={sc} />
-      ))}
-      {/* 顔の ふくらみ（樹液を すい上げる 筋肉）と、ストローの ような 口 */}
-      <M color={look.body} surface={SURF.chitin(0.5)} position={[0, 0.04, 0.172]} scale={[0.024, 0.022, 0.016]} />
-      <M geo={GEO.cylinder()} color="#2a1c14" position={[0, 0.02, 0.12]} rotation={[Math.PI / 2 - 0.12, 0, 0]} scale={[0.004, 0.1, 0.004]} />
+      <group position={[0, 0.03, 0]}>
+        {/* 頭（はばが ひろく、目が 左右に はなれる）、ふくらんだ 顔、3 つの 単眼 */}
+        <Part geometry={cicadaHeadGeo()} color={look.body} surface={chitin} castShadow />
+        <CompoundEye position={[0.05, 0.012, 0.15]} size={[0.016, 0.017, 0.02]} color={look.eye} />
+        <CompoundEye position={[-0.05, 0.012, 0.15]} size={[0.016, 0.017, 0.02]} color={look.eye} />
+        <Part geometry={GEO.sphere()} color={look.body} surface={{ ...chitin, normalMap: striaeNormal(10, 1, 2), normalScale: 1 }} position={[0, -0.002, 0.172]} scale={[0.024, 0.024, 0.018]} />
+        {[[0, 0.026, 0.153], [0.011, 0.024, 0.146], [-0.011, 0.024, 0.146]].map((p, i) => (
+          <M key={i} color="#c83a2a" surface={{ roughness: 0.2 }} position={p as [number, number, number]} scale={0.0042} />
+        ))}
+        <Antenna position={[0.024, 0.006, 0.17]} side={1} length={0.03} thick={0.0025} kind="filiform" color="#2a1e16" anim={anim} rotation={[0.1, 0.8, 0]} />
+        <Antenna position={[-0.024, 0.006, 0.17]} side={-1} length={0.03} thick={0.0025} kind="filiform" color="#2a1e16" anim={anim} rotation={[0.1, 0.8, 0]} />
+        {/* ストローの ような 口（あしの あいだへ のびる） */}
+        <M geo={GEO.cylinder()} color="#2a1c14" position={[0, -0.034, 0.12]} rotation={[Math.PI / 2 - 0.25, 0, 0]} scale={[0.0045, 0.09, 0.0045]} />
+        {/* 前胸（ふちどりの ある 板）と 中胸（X の もり上がり） */}
+        <Part geometry={cicadaProGeo()} color={look.body} surface={chitin} castShadow />
+        <M color={look.mark} surface={chitin} position={[0, 0.03, 0.086]} rotation={[-0.35, 0, 0]} scale={[0.052, 0.014, 0.011]} />
+        <Part geometry={cicadaMesoGeo()} color={look.body} surface={chitin} castShadow />
+        {[1, -1].map((s) => (
+          <M key={s} geo={GEO.box()} color={look.mark} surface={chitin} position={[0, 0.052, -0.006]} rotation={[0.25, s * 0.75, 0]} scale={[0.006, 0.006, 0.03]} />
+        ))}
+        {[1, -1].map((s) => (
+          <M key={`m${s}`} geo={GEO.sphere()} color={look.mark} surface={chitin} position={[s * 0.02, 0.054, 0.05]} scale={[0.008, 0.005, 0.022]} />
+        ))}
+        {/* 腹 */}
+        <Part geometry={cicadaAbdomenGeo()} color={look.abdomen} surface={chitin} castShadow />
+        {look.powder ? <M color={look.powder} surface={{ roughness: 0.95 }} position={[0, -0.03, -0.07]} scale={[0.034, 0.012, 0.07]} /> : null}
+      </group>
       {[0, 1, 2].map((p) =>
         [1, -1].map((s) => (
-          <Leg key={`${p}${s}`} position={[s * 0.028, 0.028, 0.125 - p * 0.035]} side={s as 1 | -1} pair={p} spec={CICADA_LEG} color="#3a2a1c" anim={anim} spread={0.2} />
+          <Leg key={`${p}${s}`} position={[s * 0.024, 0.012, 0.12 - p * 0.035]} side={s as 1 | -1} pair={p} spec={p === 0 ? { ...CICADA_LEG, thick: 0.013 } : CICADA_LEG} color="#3a2a1c" anim={anim} spread={0.2} />
         )),
       )}
-      {/* 腹 */}
-      <Part geometry={abdomenZ(6)} color={look.abdomen} surface={SURF.chitin(0.5)} position={[0, 0.045, -0.06]} scale={[0.048, 0.04, 0.09]} />
-      {look.powder ? <M color={look.powder} surface={{ roughness: 0.95 }} position={[0, 0.03, -0.05]} scale={[0.04, 0.025, 0.06]} /> : null}
-      <group ref={wings} position={[0, 0.09, 0.09]}>
+      {/* はね：中胸の わきから うしろへ。前の ふちが 外がわの 下に なる 屋根の 形 */}
+      <group ref={wings}>
         {[1, -1].map((s) => (
-          <group key={s} scale={[s, 1, 1]}>
-            <group rotation={[0, Math.PI / 2, 0]}>
-              <group rotation={[-Math.PI / 2, 0, 0]}>
-                <mesh geometry={geo} material={wingMat} scale={[0.36, -0.75, 1]} castShadow />
+          <group key={s} position={[s * 0.026, 0.084, 0.07]} scale={[s, 1, 1]}>
+            <group rotation={[-0.08, 0, 0]}>
+              <group rotation={[0, Math.PI / 2, 0]}>
+                <group rotation={[2.45, 0, 0]}>
+                  <mesh geometry={hind} material={wm.hind} position={[0.01, 0.006, -0.004]} scale={[0.25, 0.25, 1]} />
+                  <mesh geometry={fore} material={wm.fore} scale={[0.36, 0.36, 1]} castShadow />
+                </group>
               </group>
             </group>
           </group>
@@ -307,14 +399,8 @@ function Cicada({ anim, look }: { anim: AnimRef; look: CicadaLook }) {
   );
 }
 
-// はねは 茶色で すけない（アブラゼミの とくちょう）。胸は 黒地に 褐色の もよう
-const ABURA: CicadaLook = {
-  body: '#2a2420',
-  abdomen: '#2f2924',
-  eye: '#5a4a32',
-  wing: () => mat('#ffffff', { map: veinWing('#7a5130', '#3a2414', 1), side: THREE.DoubleSide, roughness: 0.5 }),
-  marks: [[[0, 0.088, 0.07], [0.03, 0.01, 0.04], '#6b4a2a']],
-};
+// はねは 茶色で すけない（アブラゼミの とくちょう）。頭・胸は 黒に 茶色の もよう
+const ABURA: CicadaLook = { kind: 'abura', body: '#2a2420', abdomen: '#2f2924', eye: '#5a4a32', mark: '#6b4a2a' };
 
 export function Aburazemi({ anim }: { anim: AnimRef }) {
   return <Cicada anim={anim} look={ABURA} />;
@@ -323,23 +409,7 @@ export function Aburazemi({ anim }: { anim: AnimRef }) {
 /* ───────────── ミンミンゼミ（docs/visitors-research-9.md） ───────────── */
 
 // 黒地に 青みどりの もよう。はねは すきとおり、腹の 下がわに 白い 粉
-const MINMIN: CicadaLook = {
-  body: '#1c1e1a',
-  abdomen: '#22231e',
-  eye: '#4a5040',
-  wing: () => mat('#ffffff', { map: veinWing('#d8ece2', '#2c4a30', 0.22), opacity: 0.75, side: THREE.DoubleSide, depthWrite: false, roughness: 0.15 }),
-  marks: [
-    // 前胸の ふちどり（えりの ような 帯）と、中胸の もよう（ひらたく 小さく）
-    // 胸の 面に 半分 うめて、もようだけが 見える ように する
-    [[0, 0.0865, 0.106], [0.038, 0.004, 0.007], '#4f9a6a'],
-    [[0.026, 0.0885, 0.07], [0.007, 0.004, 0.022], '#4f9a6a'],
-    [[-0.026, 0.0885, 0.07], [0.007, 0.004, 0.022], '#4f9a6a'],
-    [[0, 0.0915, 0.05], [0.011, 0.004, 0.009], '#5aa874'],
-    // 頭の まんなか
-    [[0, 0.0785, 0.152], [0.014, 0.004, 0.007], '#4f9a6a'],
-  ],
-  powder: '#e8ece6',
-};
+const MINMIN: CicadaLook = { kind: 'minmin', body: '#1c1e1a', abdomen: '#22231e', eye: '#4a5040', mark: '#4f9a6a', powder: '#e8ece6' };
 
 export function Minminzemi({ anim }: { anim: AnimRef }) {
   return <Cicada anim={anim} look={MINMIN} />;

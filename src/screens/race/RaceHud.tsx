@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { audio } from '../../audio/audio';
-import { TERRAIN, type Terrain } from '../../data/race';
+import { TERRAIN, VENUES, type Terrain } from '../../data/race';
 import { goodTerrains, traitsOf, winReason, type RacerRef } from '../../sim/race';
 import { useRace } from '../../state/race';
 import { useUi } from '../../state/ui';
@@ -28,6 +28,10 @@ const TERRAIN_ICON: Record<Terrain, IconName> = {
   sand: 'sand',
   hill: 'hill',
   flowers: 'flower',
+  leaves: 'fallenleaf',
+  mud: 'mud',
+  rocks: 'stones',
+  log: 'log',
 };
 
 function RacerIcon({ r }: { r: RacerRef }) {
@@ -66,8 +70,8 @@ function Pick() {
   const start = useRace((r) => r.start);
   const onCourse = new Set(course.segments.map((s) => s.terrain));
   useEffect(() => {
-    speak('どの むしが 1ばんに ゴールするかな？ よそうしてね');
-  }, []);
+    speak(`${VENUES[course.venue].label}の レース！ どの むしが 1ばんに ゴールするかな？ よそうしてね`);
+  }, [course.venue]);
   return (
     <div className="sheet race-pick" data-testid="race-pick">
       <h3>
@@ -313,6 +317,7 @@ export function RaceHud() {
   const ready = useRace((r) => r.field !== null && r.course !== null);
   const phase = useRace((r) => (r.state ? (r.state.done ? 'done' : 'run') : 'pick'));
   const setup = useRace((r) => r.setup);
+  const venue = useRace((r) => r.course?.venue);
   // にわの 入口から 来た ときは 4 ひきが もう えらばれて いる（3D の 用意に 間に あわせる）。
   // 直接 来た ときだけ ここで えらぶ。前に 来た ときの レースが のこって いたら 同じ 4 ひきで えらびなおし
   useEffect(() => {
@@ -326,7 +331,14 @@ export function RaceHud() {
     <div className="hud" data-testid="race-hud">
       <div className="hud-row top">
         <IconButton icon="back" label="もどる" onPress={() => go('garden')} testId="race-back" />
-        <div className="stage-chip">むしレース</div>
+        <div className="stage-chip race-title">
+          <span className="race-title-sub">むしレース</span>
+          {venue ? (
+            <span className="race-venue" data-testid="race-venue">
+              <Ruby text={VENUES[venue].label} />
+            </span>
+          ) : null}
+        </div>
         <span className="hud-spacer" />
       </div>
       {!ready ? null : phase === 'pick' ? (

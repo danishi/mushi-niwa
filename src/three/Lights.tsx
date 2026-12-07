@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { skyLook, type SkyLook } from '../state/env';
 import { useTier } from './QualityManager';
 import { QUALITY } from './quality';
 
@@ -18,6 +19,30 @@ const NIGHT = {
   hemiGround: new THREE.Color('#1c2420'),
   sun: new THREE.Color('#a8b8ff'),
 };
+
+/** 画面ごとの 空の 色（`skyLook`）を 毎フレーム 1 回だけ 色に して おく */
+const LOOK = {
+  top: new THREE.Color(),
+  horizon: new THREE.Color(),
+  hemiSky: new THREE.Color(),
+  hemiGround: new THREE.Color(),
+  sun: new THREE.Color(),
+  key: null as SkyLook | null,
+};
+/** 最後に 入って いた 見た目（もどる 間も その 色から もどす） */
+function lookColors(): typeof LOOK | null {
+  const l = skyLook.look ?? LOOK.key;
+  if (!l) return null;
+  if (l !== LOOK.key) {
+    LOOK.key = l;
+    LOOK.top.set(l.top);
+    LOOK.horizon.set(l.horizon);
+    LOOK.hemiSky.set(l.hemiSky);
+    LOOK.hemiGround.set(l.hemiGround);
+    LOOK.sun.set(l.sun);
+  }
+  return LOOK;
+}
 
 /**
  * 反射に 映りこむ「まわりの 景色」。室内の 箱ではなく、青い 空・明るい 地平線・草と 土の 地面と、
@@ -84,8 +109,14 @@ function Sky({ night }: { night: { current: number } }) {
     // カメラに ついて 動かす（縦長画面で カメラが 下がっても、空が 描画範囲の 外に 出て 欠けない）
     mesh.current?.position.copy(camera.position);
     const n = THREE.MathUtils.clamp(night.current, 0, 1);
+    const L = lookColors();
+    const k = L ? skyLook.k : 0;
     (material.uniforms.top!.value as THREE.Color).copy(DAY.top).lerp(NIGHT.top, n);
     (material.uniforms.horizon!.value as THREE.Color).copy(DAY.horizon).lerp(NIGHT.horizon, n);
+    if (L && k > 0) {
+      (material.uniforms.top!.value as THREE.Color).lerp(L.top, k);
+      (material.uniforms.horizon!.value as THREE.Color).lerp(L.horizon, k);
+    }
   });
   return (
     <mesh ref={mesh} material={material} scale={60} renderOrder={-1} frustumCulled={false}>
@@ -126,18 +157,32 @@ export function Lights({ night }: { night: { current: number } }) {
     };
   }, [gl, scene]);
 
-  useFrame(() => {
+  useFrame((_, dt) => {
     const n = THREE.MathUtils.clamp(night.current, 0, 1);
+    // 画面ごとの 空の 色へ なめらかに よせる（もどす）
+    skyLook.k = THREE.MathUtils.damp(skyLook.k, skyLook.look ? 1 : 0, 2.5, Math.min(dt, 0.1));
+    if (!skyLook.look && skyLook.k < 0.002) skyLook.k = 0;
+    const L = lookColors();
+    const k = L ? skyLook.k : 0;
+    const l = LOOK.key;
     fog.current.color.copy(DAY.horizon).lerp(NIGHT.horizon, n);
-    scene.environmentIntensity = THREE.MathUtils.lerp(0.62, 0.26, n);
+    if (L) fog.current.color.lerp(L.horizon, k);
+    fog.current.near = THREE.MathUtils.lerp(16, l?.fogNear ?? 16, k);
+    fog.current.far = THREE.MathUtils.lerp(45, l?.fogFar ?? 45, k);
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.62, 0.26, n) * THREE.MathUtils.lerp(1, l?.envPower ?? 1, k);
     if (hemi.current) {
       hemi.current.color.copy(DAY.hemiSky).lerp(NIGHT.hemiSky, n);
       hemi.current.groundColor.copy(DAY.hemiGround).lerp(NIGHT.hemiGround, n);
-      hemi.current.intensity = THREE.MathUtils.lerp(1.1, 0.7, n);
+      if (L) {
+        hemi.current.color.lerp(L.hemiSky, k);
+        hemi.current.groundColor.lerp(L.hemiGround, k);
+      }
+      hemi.current.intensity = THREE.MathUtils.lerp(1.1, 0.7, n) * THREE.MathUtils.lerp(1, l?.hemiPower ?? 1, k);
     }
     if (sun.current) {
       sun.current.color.copy(DAY.sun).lerp(NIGHT.sun, n);
-      sun.current.intensity = THREE.MathUtils.lerp(2.6, 0.8, n);
+      if (L) sun.current.color.lerp(L.sun, k);
+      sun.current.intensity = THREE.MathUtils.lerp(2.6, 0.8, n) * THREE.MathUtils.lerp(1, l?.sunPower ?? 1, k);
     }
   });
 

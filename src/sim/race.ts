@@ -4,10 +4,13 @@ import {
   NECTAR_SECONDS,
   SPECIES_RACE,
   TERRAIN_SPEED,
+  VENUE_ORDER,
+  VENUES,
   VISITOR_RACE,
   type Happening,
   type RacerTraits,
   type Terrain,
+  type Venue,
 } from '../data/race';
 import type { VisitorId } from '../data/visitors';
 import type { SpeciesId } from './types';
@@ -28,6 +31,8 @@ export interface Segment {
 }
 
 export interface Course {
+  /** 会場（景色・光） */
+  venue: Venue;
   segments: Segment[];
   length: number;
 }
@@ -98,6 +103,9 @@ export const END_PATH = 2;
 export const SEGMENT = 4;
 /** のぼりざかの 高さ */
 export const HILL_HEIGHT = 0.55;
+/** まるたばしの 上の 高さと、岸から 丸太へ のぼる きょり */
+export const LOG_HEIGHT = 0.15;
+export const LOG_RAMP = 0.2;
 /** 1 ばんが ゴールして から、のこりの 子が ゴールするまで 待つ さいだいの 秒数 */
 const FINISH_GRACE = 7;
 /** 1 ばんが ゴールした あとの のこりの 子の ラストスパート */
@@ -105,7 +113,7 @@ const SPRINT = 1.4;
 /** とくい・にがての ひとことを 言う はやさ */
 const LINE_GOOD = 1.25;
 const LINE_BAD = 0.75;
-const TERRAINS: Terrain[] = ['grass', 'water', 'sand', 'hill', 'flowers'];
+export const TERRAINS: Terrain[] = ['grass', 'water', 'sand', 'hill', 'flowers', 'leaves', 'mud', 'rocks', 'log'];
 
 export const refKey = (r: RacerRef) => `${r.kind}:${r.id}`;
 
@@ -143,9 +151,15 @@ export function pickRacers(known: RacerRef[], all: RacerRef[], rand = Math.rando
   return shuffle(out, rand);
 }
 
-/** コース：はじめと おわりは つちの みち、まん中に 地形を 4 つ（毎回 ならびが かわる） */
-export function makeCourse(rand = Math.random): Course {
-  const picks = shuffle(TERRAINS, rand).slice(0, 4);
+/** 会場を えらぶ（前と 同じ 会場は さける） */
+export function pickVenue(rand = Math.random, prev?: Venue): Venue {
+  const pool = VENUE_ORDER.filter((v) => v !== prev);
+  return pool[Math.floor(rand() * pool.length)] ?? 'meadow';
+}
+
+/** コース：はじめと おわりは つちの みち、まん中に 会場の 地形から 4 つ（毎回 ならびが かわる） */
+export function makeCourse(rand = Math.random, venue: Venue = 'meadow'): Course {
+  const picks = shuffle(VENUES[venue].terrains, rand).slice(0, 4);
   const segments: Segment[] = [{ terrain: 'path', from: 0, to: START_PATH }];
   let at = START_PATH;
   for (const t of picks) {
@@ -153,7 +167,7 @@ export function makeCourse(rand = Math.random): Course {
     at += SEGMENT;
   }
   segments.push({ terrain: 'path', from: at, to: at + END_PATH });
-  return { segments, length: at + END_PATH };
+  return { venue, segments, length: at + END_PATH };
 }
 
 export function segmentAt(c: Course, d: number): Segment {
@@ -162,9 +176,13 @@ export function segmentAt(c: Course, d: number): Segment {
 
 export const terrainAt = (c: Course, d: number): Terrain => segmentAt(c, d).terrain;
 
-/** 地面の 高さ（のぼりざかは 山なり） */
+/** 地面の 高さ（のぼりざかは 山なり、まるたばしは 丸太の 上） */
 export function groundAt(c: Course, d: number): number {
   const s = segmentAt(c, d);
+  if (s.terrain === 'log') {
+    const e = Math.min(d - s.from, s.to - d);
+    return LOG_HEIGHT * Math.min(1, Math.max(0, e / LOG_RAMP));
+  }
   if (s.terrain !== 'hill') return 0;
   const u = Math.min(1, Math.max(0, (d - s.from) / (s.to - s.from)));
   return HILL_HEIGHT * Math.sin(Math.PI * u);

@@ -24,7 +24,7 @@ function make(key: string, size: number, draw: (g: CanvasRenderingContext2D, s: 
 }
 
 /** 値ノイズ（なめらかな ゆらぎ）。テクスチャの 全画素で 呼ぶので、格子は 型つき配列で 持ち、添字は 先に 計算する */
-function valueNoise(seed: number, cells: number) {
+export function valueNoise(seed: number, cells: number) {
   const r = rng(seed);
   const w = cells + 1;
   const grid = new Float64Array(w * w);
@@ -50,7 +50,7 @@ function valueNoise(seed: number, cells: number) {
   };
 }
 
-function fbm(seed: number) {
+export function fbm(seed: number) {
   const o0 = valueNoise(seed, 4);
   const o1 = valueNoise(seed + 1, 8);
   const o2 = valueNoise(seed + 2, 16);
@@ -414,33 +414,6 @@ export function woodCrossTexture() {
   }, { repeat: 2 });
 }
 
-/** モンシロチョウの はね：白地に、前ばねの 先が 灰黒色で、黒い 紋が 2 つ（メスは 濃い） */
-export function monshiroWing(which: 'fore' | 'hind') {
-  return make(`monshiro:${which}`, 256, (g, s) => {
-    const grad = g.createLinearGradient(0, 0, s, 0);
-    grad.addColorStop(0, '#d9d6cc');
-    grad.addColorStop(0.18, '#f7f5ee');
-    grad.addColorStop(1, '#fbfaf5');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, s, s);
-    g.fillStyle = '#3a3835';
-    if (which === 'fore') {
-      // 先端（右上）の 灰黒色
-      g.beginPath();
-      g.ellipse(s * 0.98, s * 0.98, s * 0.22, s * 0.16, 0, 0, Math.PI * 2);
-      g.fill();
-      g.beginPath();
-      g.arc(s * 0.62, s * 0.55, s * 0.055, 0, Math.PI * 2);
-      g.arc(s * 0.6, s * 0.25, s * 0.045, 0, Math.PI * 2);
-      g.fill();
-    } else {
-      g.beginPath();
-      g.arc(s * 0.18, s * 0.9, s * 0.04, 0, Math.PI * 2);
-      g.fill();
-    }
-  });
-}
-
 /** トンボ・セミの すける はね：細かい 翅脈 */
 export function veinWing(base: string, vein: string, alpha: number) {
   return make(`vein:${base}:${vein}:${alpha}`, 256, (g, s) => {
@@ -497,6 +470,11 @@ export function signTexture(big: string, small: string) {
  * 高さの 場（0..1 の 2 次元 配列）から、くり返せる 法線マップを つくる。
  * バンプより 軽く、つやの ハイライトが 細部で くだけて「本物の 表面」に 見える。
  */
+/** 高さの 図から 法線マップを 作る（くり返し 1） */
+export function heightNormal(key: string, size: number, build: (h: Float32Array, s: number) => void, strength: number) {
+  return normalFromHeight(key, size, [1, 1], build, strength);
+}
+
 function normalFromHeight(key: string, size: number, repeat: [number, number], build: (h: Float32Array, s: number) => void, strength: number) {
   const k = `nrm:${key}:${repeat[0]}:${repeat[1]}`;
   const hit = cache.get(k);
@@ -799,9 +777,122 @@ export function agehaWing(which: 'fore' | 'hind') {
   });
 }
 
+/**
+ * モンシロチョウの はね（docs/visitors-research.md）。表は 白に、つけねの 灰色の 鱗粉、前ばねの 先の 灰黒色の 帯と
+ * 2 つの 黒い 斑（メス）、後ろばねの 前の ふちの 小さな 黒い 斑。裏は 前ばねの 先と 後ろばねが うすい 黄色で、
+ * 翅脈に そって 灰色の 鱗粉が 出る。box は 形の 外接矩形。
+ */
+export function pierisWing(which: 'fore' | 'hind', face: 'upper' | 'under', box: [number, number, number, number]) {
+  return make(`pieris:${which}:${face}:${box.join(',')}`, 256, (g, s) => {
+    const upper = face === 'upper';
+    const w = wingPainter(g, s, box);
+    g.fillStyle = upper ? '#f8f6ef' : which === 'hind' ? '#efe8b4' : '#f8f6ee';
+    g.fillRect(0, 0, s, s);
+    // 翅脈（つけねから 外へ）
+    const tips: Array<[number, number]> =
+      which === 'fore'
+        ? [[0.93, 0.5], [0.97, 0.36], [0.92, 0.22], [0.84, 0.1], [0.74, 0.0], [0.62, -0.08], [0.45, -0.07]]
+        : [[0.36, -0.1], [0.5, -0.2], [0.58, -0.32], [0.58, -0.44], [0.5, -0.54], [0.36, -0.58], [0.2, -0.5]];
+    for (const t of tips) w.line([[0.02, which === 'fore' ? 0.0 : -0.06], [t[0] * 0.45, t[1] * 0.45 + (which === 'fore' ? 0.04 : -0.06)], t], 0.008, upper ? 'rgba(150,150,140,0.35)' : 'rgba(120,124,100,0.5)');
+    if (!upper && which === 'hind') {
+      // 裏の 後ろばね：翅脈に そった 灰色の 鱗粉
+      for (const t of tips) w.line([[0.04, -0.08], t], 0.03, 'rgba(120,124,104,0.22)');
+    }
+    if (which === 'fore') {
+      if (upper) {
+        // 先の 灰黒色（前の ふちに そって 細く のびる）
+        g.fillStyle = '#4a4844';
+        g.beginPath();
+        g.moveTo(w.X(0.58), w.Y(0.47));
+        g.quadraticCurveTo(w.X(0.82), w.Y(0.53), w.X(0.95), w.Y(0.5));
+        g.quadraticCurveTo(w.X(0.99), w.Y(0.36), w.X(0.95), w.Y(0.24));
+        g.quadraticCurveTo(w.X(0.84), w.Y(0.36), w.X(0.58), w.Y(0.47));
+        g.fill();
+      } else {
+        // 裏の 先は うすい 黄色
+        g.fillStyle = 'rgba(236,226,160,0.9)';
+        g.beginPath();
+        g.moveTo(w.X(0.55), w.Y(0.5));
+        g.quadraticCurveTo(w.X(0.95), w.Y(0.6), w.X(0.97), w.Y(0.3));
+        g.quadraticCurveTo(w.X(0.85), w.Y(0.3), w.X(0.55), w.Y(0.5));
+        g.fill();
+      }
+      // 2 つの 黒い 斑と、うしろの ふちの すじ
+      const spot = upper ? '#2e2c2a' : 'rgba(80,80,74,0.8)';
+      w.dot(0.62, 0.22, 0.045, 0.04, spot);
+      w.dot(0.52, 0.04, 0.04, 0.035, spot);
+      if (upper) w.line([[0.2, -0.05], [0.38, -0.07]], 0.03, 'rgba(60,58,54,0.7)');
+    } else {
+      // 後ろばねの 前の ふちの 小さな 斑（表）
+      if (upper) w.dot(0.34, -0.06, 0.035, 0.025, '#3a3835');
+    }
+    // つけねの 灰色の 鱗粉
+    const grd = g.createRadialGradient(w.X(0), w.Y(which === 'fore' ? 0 : -0.04), 0, w.X(0), w.Y(which === 'fore' ? 0 : -0.04), w.L(which === 'fore' ? 0.32 : 0.26));
+    grd.addColorStop(0, upper ? 'rgba(70,70,66,0.85)' : 'rgba(110,112,96,0.6)');
+    grd.addColorStop(1, 'rgba(70,70,66,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s);
+    // 鱗粉の ざらつき
+    const r = rng(which === 'fore' ? 731 : 732);
+    for (let i = 0; i < 3000; i++) {
+      g.fillStyle = r() < 0.5 ? 'rgba(255,255,250,0.08)' : 'rgba(0,0,0,0.04)';
+      g.fillRect(r() * s, r() * s, 1.5, 1.5);
+    }
+  });
+}
+
+/**
+ * セミの はね（docs/visitors-research.md・docs/visitors-research-9.md）。翅脈は つけねから 先へ 何本も のび、先の ほうで
+ * 横の 脈で つながって 小さな 室を つくる。アブラゼミは 茶色で すけず、こい 茶色の まだら。ミンミンゼミは すきとおり、
+ * 前の ふちと つけねが みどり。box は 形の 外接矩形。
+ */
+export function cicadaWing(kind: 'abura' | 'minmin', which: 'fore' | 'hind', box: [number, number, number, number]) {
+  return make(`cicada:${kind}:${which}:${box.join(',')}`, 256, (g, s) => {
+    const abura = kind === 'abura';
+    const w = wingPainter(g, s, box);
+    if (abura) {
+      g.fillStyle = which === 'fore' ? '#7a5532' : '#6a4a2c';
+      g.fillRect(0, 0, s, s);
+      // こい 茶色の まだら
+      const r = rng(which === 'fore' ? 741 : 742);
+      for (let i = 0; i < 26; i++) w.dot(0.25 + r() * 0.7, (r() - 0.5) * 0.24, 0.02 + r() * 0.05, 0.015 + r() * 0.03, `rgba(52,32,18,${0.25 + r() * 0.35})`, r() * 3);
+      for (let i = 0; i < 14; i++) w.dot(0.3 + r() * 0.65, (r() - 0.5) * 0.2, 0.01 + r() * 0.02, 0.01 + r() * 0.015, 'rgba(170,130,80,0.35)', r() * 3);
+    } else {
+      g.clearRect(0, 0, s, s);
+      g.fillStyle = 'rgba(214,232,222,0.18)';
+      g.fillRect(0, 0, s, s);
+    }
+    const vein = abura ? 'rgba(40,24,12,0.95)' : 'rgba(40,70,48,0.95)';
+    // 前の ふち（太い 脈）
+    const costa: Array<[number, number]> = which === 'fore' ? [[0, 0.01], [0.3, 0.12], [0.6, 0.18], [0.9, 0.15]] : [[0, 0.0], [0.3, 0.08], [0.6, 0.1], [0.85, 0.06]];
+    w.line(costa, 0.028, abura ? '#3a2614' : '#4f8a52');
+    // つけねから 先へ のびる 脈
+    const n = which === 'fore' ? 9 : 7;
+    const tipX = which === 'fore' ? 0.95 : 0.85;
+    const ends: Array<[number, number]> = [];
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const ex = tipX - Math.abs(t - 0.35) * 0.35;
+      const ey = (which === 'fore' ? 0.14 : 0.08) - t * (which === 'fore' ? 0.24 : 0.2);
+      ends.push([ex, ey]);
+      w.line([[0.02, 0], [0.35, ey * 0.35], [ex * 0.7, ey * 0.85], [ex, ey]], 0.008, vein);
+    }
+    // 先の ほうの 横の 脈（室を つくる）
+    for (const k of [0.55, 0.72]) w.line(ends.map(([x, y]) => [x * k + 0.12, y * (0.75 + k * 0.25)] as [number, number]), 0.007, vein);
+    // ふちの 細い 脈
+    w.line(ends, 0.006, vein);
+    // つけねは こく（みどり／黒っぽい）
+    const grd = g.createRadialGradient(w.X(0), w.Y(0), 0, w.X(0), w.Y(0), w.L(0.22));
+    grd.addColorStop(0, abura ? 'rgba(30,20,12,0.9)' : 'rgba(70,120,80,0.8)');
+    grd.addColorStop(1, abura ? 'rgba(30,20,12,0)' : 'rgba(70,120,80,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s);
+  });
+}
+
 /** ガの はね（カイコ）：白い 鱗粉に、うすい 茶色の 翅脈と 帯。box は 形の 外接矩形 */
-export function mothWing(box: [number, number, number, number]) {
-  return make(`moth:${box.join(',')}`, 256, (g, s) => {
+export function mothWing(box: [number, number, number, number], lunule?: [number, number]) {
+  return make(`moth:${box.join(',')}:${lunule?.join(',') ?? ''}`, 256, (g, s) => {
     g.fillStyle = '#f4f0e6';
     g.fillRect(0, 0, s, s);
     const w = wingPainter(g, s, box);
@@ -816,6 +907,11 @@ export function mothWing(box: [number, number, number, number]) {
         return [Math.cos(a) * span * k, Math.sin(a) * span * k];
       });
       w.line(arc, span * 0.035, 'rgba(170,150,120,0.35)');
+    }
+    // 中室の 三日月の 紋（カイコガの 前ばね）
+    if (lunule) {
+      w.dot(lunule[0], lunule[1], span * 0.05, span * 0.025, 'rgba(150,120,90,0.5)', -0.5);
+      w.dot(lunule[0] + span * 0.012, lunule[1] + span * 0.008, span * 0.04, span * 0.02, 'rgba(244,240,230,0.9)', -0.5);
     }
     const r = rng(711);
     for (let i = 0; i < 2500; i++) {

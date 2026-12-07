@@ -7,14 +7,14 @@
 
 | コマンド | 内容 |
 |---|---|
-| `npm run dev` | 開発サーバー（`http://localhost:5173/mushi-niwa/`。`?fps` で FPS メーター、`?speed=30` で時間を 30 倍速、`?e2e` でテスト用フック `window.__mushi`（ストア。むしずもうは `battle`、むしクイズは `quiz`、アリの すは `nest`、むしレースは `race`、いまの 曲は `bgm()`）と `window.__r3f`（three のシーン）。URL の スイッチは `src/state/flags.ts` で まとめて 読む。`?e2e` では おきゃくさんが すぐ来て、`window.__forceVisitor` で種類を指定できる（アリの すの 通りすがりは `__forcePasser`・`__forceSoil`）。`__mushi.night.value = true` で夜にできる。`?lite` は いちばん 軽い 描画（低画質・解像度 半分）に 固定） |
+| `npm run dev` | 開発サーバー（`http://localhost:5173/mushi-niwa/`。`?fps` で FPS メーター、`?speed=30` で時間を 30 倍速、`?e2e` でテスト用フック `window.__mushi`（ストア。むしずもうは `battle`、むしクイズは `quiz`、アリの すは `nest`、むしレースは `race`、いまの 曲は `bgm()`）と `window.__r3f`（three のシーン）。URL の スイッチは `src/state/flags.ts` で まとめて 読む。`?e2e` では おきゃくさんが すぐ来て、`window.__forceVisitor` で種類を指定できる（アリの すの 通りすがりは `__forcePasser`・`__forceSoil`、むしレースの 会場は `__forceVenue`）。`__mushi.night.value = true` で夜にできる。`?lite` は いちばん 軽い 描画（低画質・解像度 半分）に 固定） |
 | `npm run build` | 型チェック（tsc 7）＋本番ビルド（`dist/`） |
 | `npm test` | Vitest（ロジックのユニットテスト。`src/**/*.test.ts`） |
 | `npm run e2e` | Playwright（WebKit で iPhone 16 縦 / iPad Pro 11 横）。先に `npm run build` が必要。iPad 横は `@wide` を 付けた テスト（横長の レイアウトに かかわる もの）だけ |
 | `npm run icons` | PWA アイコン PNG を `scripts/gen-icons.mjs` から再生成 |
 
 見た目の確認は、`vite preview` を起動した状態で Playwright（WebKit・iPhone 16）からスクリーンショットを撮るのが確実（Claude の Browser ペインは非表示だと描画が止まる）。起動画面の ボタンは ずっと 動いて いるので、自前の スクリプトでは `:not([disabled])` を 待ってから `force` で 押す（ふつうの tap は「止まるまで 待つ」で ときどき タイムアウトする）。
-虫の 造形を 直した ときは `node scripts/specimen-shots.mjs <出力先> [種,種:段階,guest:id,guests]` で ずかんの 標本を まとめて 撮る（`BIG=1` で 1 枚ずつ 大きく、なしだと コンタクトシート。`npm run build` と `vite preview --port 4173` が 先。ソフトウェア描画なので 1 枚 数秒〜十数秒 かかる）。
+むしレースの 見た目は `VENUE=forest node scripts/race-shots.mjs <出力先>`（会場・4 ひき・撮る 間の 秒数は 環境変数。先に `npm run build` と `vite preview --port 4173`）。虫の 造形を 直した ときは `node scripts/specimen-shots.mjs <出力先> [種,種:段階,guest:id,guests]` で ずかんの 標本を まとめて 撮る（`BIG=1` で 1 枚ずつ 大きく、なしだと コンタクトシート。`npm run build` と `vite preview --port 4173` が 先。ソフトウェア描画なので 1 枚 数秒〜十数秒 かかる）。
 
 **CI の E2E は 軽く 保つ**（ユーザー要望。CI 時間の ほとんどは GPU の ない ランナーでの 3D の ソフトウェア描画）: CI では `tests/e2e/app.ts` の URL が `?lite` つきに なり（手元は ふつうの 画質。`E2E_LITE=1` で CI と 同じ）、iPad 横は `@wide` の テストだけ、ワーカーは 3。テストを 足す ときは URL を `APP`／`ROOT` から 取り、iPad 横でも 確かめたい ものだけ `WIDE` を 付ける。
 
@@ -50,11 +50,14 @@ Vite 8 / TypeScript 7 / React 19 / three 0.187 / @react-three/fiber 9 / drei 10 
   - 夜は 空の 光が 弱く なって 巣の 中が 見えにくいので、`NightFill`（あたたかい 環境光＋前からの 光）を 夜の 度合いで 足す（ユーザー指摘。ライトは 昼も 強さ 0 で 置いて シェーダを 作りなおさない）。シールは 3 まい（`nest-1`・`ant-10`・`nest-flight`）。
 - **むしレース**（ユーザー要望。種類の えらびかた・勝ちかた・応援・入口は ユーザー判断）: 4 ひきが まっすぐの コースを 走り、1 ばんを 予想する。画面は `race`、入口は にわの 5 つめの 3D の 入口（ゴールの 旗。`portalLayout` の 5 つめ。押した ときに 4 ひきを 先に えらんで から 画面を かえる＝虫の シェーダも 画面の 用意で いっしょに 作る）。
   - 出る 子: ずかんに のって いる 子（育てた 虫・見つけた おきゃくさん）から えらび、4 ひきに たりなければ ほかの 子で おぎなう（`pickRacers`、`racePools()`）。グンタイアリ（行列で 1 モデル）は 出ない（`VISITOR_RACE` が null）。
-  - 勝ちかた: 「とくいな 地形＋運」（`src/sim/race.ts`、純 TS・Vitest あり）。動きかた（`RaceStyle`：とぶ・はねる・あるく・およぐ・ゆっくり）と 地形（くさむら・みずたまり・すなの みち・のぼりざか・はなばたけ。毎回 4 つを ならべかえ）の はやさは `src/data/race.ts`（`TERRAIN_SPEED`）。どの 動きかたも 勝てる よう 平均を そろえ、Vitest で 勝率（10〜45%）を 確かめる。みつを すう 子は はなばたけで 1 回 よりみち（`nectar`）、雨が すきな 子（`rain`）は 雨で げんき。その 回の 運・ときどき かわる 調子・先頭は すこし ゆっくり／さいごは すこし はやく（さいごまで もつれる）。1 ばんが ゴールしたら のこりは ラストスパート。
+  - 勝ちかた: 「とくいな 地形＋運」（`src/sim/race.ts`、純 TS・Vitest あり）。動きかた（`RaceStyle`：とぶ・はねる・あるく・およぐ・ゆっくり）と 地形（くさむら・みずたまり・すなの みち・のぼりざか・はなばたけ・おちば・どろんこ・いしころ・まるたばし）の はやさは `src/data/race.ts`（`TERRAIN_SPEED`）。どの 動きかたも 勝てる よう 平均を そろえ、Vitest で 勝率（10〜45%）を 確かめる。みつを すう 子は はなばたけで 1 回 よりみち（`nectar`）、雨が すきな 子（`rain`）は 雨で げんき。その 回の 運・ときどき かわる 調子・先頭は すこし ゆっくり／さいごは すこし はやく（さいごまで もつれる）。1 ばんが ゴールしたら のこりは ラストスパート。
   - できごと（あきない しかけ）: とちゅうで 2 回（かぜ・あめ・とりの かげ・どんぐり。`HAPPENINGS`）。3D でも 見せる（風の すじ・雨・鳥の かげ・ころがる どんぐり。見えない 間も visible の まま 不透明度 0）。奥の 切り株で おきゃくさんが 応援し、虫が 前を 通ると ぴょんと はねる。実況（`line`）は 地形に 入った ときの ひとこと・先頭の 入れかわり。
   - 予想の 画面: コースの 地形を アイコンで ならべ、カードに その 子の とくいな 地形（この コースに ある もの）を 出す（予想の ヒント）。カードと 3D の 目じるし（ピン・スタートの ふみいた）は 同じ 色（`LANE_COLORS`）。3D の 虫を タップしても えらべる。「ほんとうの むしは かけっこ しない」注記。
   - 応援（ユーザー要望。勝ち負けに かかわらない）: 応援ボタン（予想した 子の 絵＋ハート）を 何回でも 押せる → ハート・きらきら・おきゃくさんが ぴょん・回数。`cheer()` は `raceFx` と 回数だけで、`stepRace` には 入れない。
   - 結果: あたり／ざんねん（罰なし）、順位、かった わけ（`winReason`：ほかの 子より とくいだった 地形）、応援の 回数。ボタンは むしずもうと 同じく 連打が やむまで 押せない（`useSettledUnlock`、`src/ui/`）。「もういちど」は 同じ 4 ひきで コースだけ かえる（「ほかの むしで」は 4 ひきも えらびなおす）。シールは `race-1`・`race-hit`・`race-hit-5`（`playEvents` の `race`・`raceHit`）。
+  - 会場（ユーザー要望・ユーザー判断で 5 か所。`Venue`・`VENUES`）: はらっぱ・ゆうやけの はらっぱ・もりの こみち・かわら・はたけ。会場ごとに 出る 地形（6 つから 4 つ）・景色・空と 光が かわり、「もういちど」・「ほかの むしで」では 前と ちがう 会場（`pickVenue`）。会場の 名前は 上の 札（`race-venue`）と 読み上げ。
+  - コースの 地面（`src/screens/race/ground.ts`）: 1 コースに 1 まいの Canvas に 色・高さ（→ 法線）・ぬれ（roughness）・ふちの 切れめ（alphaMap）を 1 画素ずつ 描く。地形の さかいめは ゆらがせて まぜ、レーンの 白い 線は つちの みち・すなの みち だけ。みずたまりの 水の 板は 同じ ゆらぎで 作った 形（`puddleAt`）。まるたばしは 地面に 穴を あけ、原っぱを 横切る 小川（`Stream`）の 上に レーンごとの 丸太を かける（およぐ 子は 小川を およぐ。`groundAt` は 丸太の 上の 高さ）。
+  - 景色（`src/screens/race/scenery.tsx`）: 地形の 小物（`TerrainProps`）と 会場（`VenueScenery`）は InstancedMesh（`Instances`、外接球で 画面外は 描かない）。空と 光は `skyLook`（`src/state/env.ts`）に 入れると `Lights` が なめらかに よせ、画面を はなれると もどす。太陽の 向きも 会場ごと（夕やけは 低い）。この コースに ない 地形と ほかの 会場は `WarmContext` で 1 こずつ 地面の 下に 置き、シェーダを 先に 用意する（会場が かわった 瞬間に 固まらない）。
   - 3D（`src/screens/race/RaceScene.tsx`）: 虫の 大きさは `Fit`（`src/three/Fit.tsx`。`warm` で 測りおわるまで 小さく して おき、画面の 用意で シェーダを 作る）。カメラは `Director` が 毎フレーム 上書き。太陽の 影は せまい はんい（±7）しか 落ちないので、レースの 間は 太陽を 見て いる 所に ついていかせ、画面を はなれたら もどす（`useSunFollow`）。
 - **ケースは 6 つまで**（ユーザー判断）: いっぱいのときは「あたらしい むし」→ どの子を もりに かえすか選ぶ → 思い出カード → あいたケースで種を選ぶ。途中で送り出しても罰はない。
 - **さわると いかく**: `SpeciesDef.threat`（spray / display / squeak / ooze）。かんさつモードで何度も触ると出る安全学習。生きた虫を捕まえる場面は描かず、えさは小皿の「ちいさな むし」で表す。
@@ -75,6 +78,7 @@ Vite 8 / TypeScript 7 / React 19 / three 0.187 / @react-three/fiber 9 / drei 10 
   - よく 使う 形は 短く 書ける: `bodyGeo()`（胴体。`segs` で 節の くびれ）、`shellGeo()`（前ばね・前胸の から）、`yBody()`／`abdomenY()`／`abdomenZ()`（既存の カプセル・球と 同じ 寸法で 差しかえる 節つきの はら）、`segmentGeo()`（幼虫の 節）、`plateGeo()`（ムカデ・サソリの 背板）、`pupaGeo()`。はねの 模様は 形の 座標で 描く（`agehaWing`・`mothWing` の `wingPainter`）。体の 帯は `bandTexture`、前ばねの 模様は `paint`。
   - 球・カプセルと 同じ 寸法の 差しかえ部品: `saddleGeo()`（バッタ・コオロギの 前胸）、`shieldGeo()`（甲虫の 前胸）、`elytronHalf()`（前ばね 1 枚）、`spindleY()`（カマ・ハサミ・尾の 節）、`cocoonGeo()`、`spiderAbdomen()`／`spiderLeg()`、`petalGeo()`。
   - ずかん・クイズの 標本（`SpecimenView`）は 外接箱から 台に おさまる 大きさに そろえる（幼虫の 節は 最初の フレームで 位置が 決まるので、数フレーム 待って 測る）。外接箱は `visible={false}` の 部品も 数えるので、ふだん かくして おく 部品（ダンゴムシの `core` など）は 大きさを ごく 小さく して おく（大きさ 1 の 球が のこって いて、ずかん・レースで 豆つぶに なった）。
+  - はねは 平らな 板に 見えない よう `curvedShapeGeo()`（形を こまかく わって ゆるく そらせる）。チョウの はねは 表と 裏で もようが ちがう（モンシロチョウ：FrontSide が 裏、BackSide が 表）。セミ（アブラゼミ・ミンミンゼミ 共通の `Cicada`）は 前ばねを 背中で 屋根の 形に たたむ。
   - 小物は `GEO.bark()`（丸太）・`GEO.rock()`（石）・`GEO.pot()`（鉢）・`GEO.chunk()`（土の つぶ）。
   - 角・大あごは `shapedTube()`（断面が だ円で 太さが 変わる チューブ）を `mergedGeo()` で 1 ジオメトリに まとめる。
   - 表面は 法線マップ: `punctureNormal`（点刻）、`granuleNormal`（顆粒）、`striaeNormal`（前ばねの 条溝。ロフトの UV 用）、`facetNormal`（個眼）、`skinNormal`（幼虫の しわ）。色むらは `elytraShade`。`SURF.chitin()`／`granular()`／`matteChitin()` には 既定で 入っている。

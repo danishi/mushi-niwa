@@ -47,7 +47,10 @@ export type IconName =
   | 'bird'
   | 'acorn'
   | 'sand'
-  | 'hill';
+  | 'hill'
+  | 'fallenleaf'
+  | 'mud'
+  | 'stones';
 
 const S = { stroke: '#4a3b2a', strokeWidth: 5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -100,6 +103,28 @@ const PATHS: Record<IconName, ReactElement> = {
       ].map(([x, y]) => (
         <circle key={`${x}-${y}`} cx={x} cy={y} r="2.5" fill="#a98b55" stroke="none" />
       ))}
+    </g>
+  ),
+  fallenleaf: (
+    <g {...S}>
+      <path d="M18 70 C20 44 40 26 74 24 C76 54 58 74 30 76 Z" fill="#d9822b" />
+      <path d="M20 78 L62 36" fill="none" />
+      <path d="M58 60 C66 52 80 50 86 58 C80 72 66 76 58 70 Z" fill="#c0492b" strokeWidth={4} />
+    </g>
+  ),
+  mud: (
+    <g {...S}>
+      <path d="M10 70 C18 56 34 60 44 54 C56 46 74 52 90 66 C80 80 26 84 10 70 Z" fill="#7a5638" />
+      <ellipse cx="42" cy="68" rx="9" ry="4" fill="#5a3f2a" strokeWidth={3} />
+      <ellipse cx="66" cy="64" rx="7" ry="3" fill="#5a3f2a" strokeWidth={3} />
+      <path d="M30 40 C30 34 36 30 36 26 C38 30 42 34 40 40 Q36 44 30 40 Z" fill="#7a5638" strokeWidth={3} />
+    </g>
+  ),
+  stones: (
+    <g {...S}>
+      <ellipse cx="34" cy="66" rx="20" ry="13" fill="#b0a596" />
+      <ellipse cx="66" cy="70" rx="16" ry="10" fill="#8e857a" />
+      <ellipse cx="56" cy="46" rx="14" ry="10" fill="#cfc6ba" />
     </g>
   ),
   hill: (

@@ -1,7 +1,14 @@
 import { create } from 'zustand';
-import { GOOD_LINE, HAPPENINGS, TERRAIN_LINE } from '../data/race';
+import { GOOD_LINE, HAPPENINGS, TERRAIN_LINE, type Venue } from '../data/race';
 import * as r from '../sim/race';
 import { playEvents } from './events';
+import { FLAGS } from './flags';
+
+/** あたらしい コース（会場は 前と ちがう ところ。E2E では `window.__forceVenue` で きめられる） */
+function newCourse(prev?: r.Course | null): r.Course {
+  const forced = FLAGS.e2e ? ((window as unknown as Record<string, unknown>).__forceVenue as Venue | undefined) : undefined;
+  return r.makeCourse(Math.random, forced ?? r.pickVenue(Math.random, prev?.venue));
+}
 
 /**
  * むしレースの ストア。えらぶ（`field` と `course`、`state` は null）→ よーい どん（`state`）→ ゴール（`state.done`）。
@@ -125,7 +132,7 @@ export const useRace = create<RaceStore>()((set, get) => {
     setup: (known, all) =>
       set((st) => ({
         field: r.pickRacers(known, all),
-        course: r.makeCourse(),
+        course: newCourse(st.course),
         pick: null,
         state: null,
         callout: null,
@@ -134,7 +141,7 @@ export const useRace = create<RaceStore>()((set, get) => {
         round: st.round + 1,
       })),
     again: () =>
-      set((st) => ({ course: r.makeCourse(), pick: null, state: null, callout: null, line: null, cheers: 0, round: st.round + 1 })),
+      set((st) => ({ course: newCourse(st.course), pick: null, state: null, callout: null, line: null, cheers: 0, round: st.round + 1 })),
     choose: (pick) => set({ pick }),
     start: () => {
       const { field, course, pick } = get();

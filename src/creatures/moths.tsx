@@ -5,7 +5,8 @@ import { GEO, mat, SURF, type MatOpts } from '../three/materials';
 import { fuzzTexture, grainBump, paint, ringPaint, skinNormal } from '../three/textures';
 import type { CreatureAnim } from './anim';
 import { larvaReach, M, useBodyMotion } from './common';
-import { bodyGeo, loft, mergedGeo, segmentGeo, shapedTube, shapeGeo } from './geom';
+import { bodyGeo, curvedShapeGeo, loft, mergedGeo, segmentGeo, shapedTube, shapeGeo } from './geom';
+import { rng } from '../three/rng';
 import { Antenna, CompoundEye, Leg, Part, type LegSpec } from './parts';
 
 /**
@@ -489,15 +490,19 @@ export function YonagunisanLarva({ anim }: { anim: AnimRef }) {
 
 /* ───────────── イラガ ───────────── */
 
-const IRAGA_LEG: LegSpec = { femur: 0.05, tibia: 0.05, tarsus: 0.04, thick: 0.007, tarsi: 4 };
+const IRAGA_LEG: LegSpec = { femur: 0.04, tibia: 0.04, tarsus: 0.03, thick: 0.009, tarsi: 4 };
 
+// 前ばね：前の ふちは まっすぐ、先は まるく、外の ふちは ゆるく ふくらむ
 const iragaFore = (s: THREE.Shape) => {
   s.moveTo(0, 0.02);
-  s.bezierCurveTo(0.1, 0.05, 0.22, 0.06, 0.3, 0.05);
-  s.bezierCurveTo(0.31, 0.0, 0.28, -0.07, 0.24, -0.12);
-  s.bezierCurveTo(0.15, -0.11, 0.06, -0.07, 0, -0.03);
+  s.bezierCurveTo(0.1, 0.05, 0.22, 0.06, 0.29, 0.05);
+  s.bezierCurveTo(0.32, 0.04, 0.31, -0.03, 0.27, -0.09);
+  s.bezierCurveTo(0.24, -0.125, 0.19, -0.12, 0.15, -0.1);
+  s.bezierCurveTo(0.08, -0.08, 0.03, -0.06, 0, -0.03);
 };
 const IRAGA_FORE_BOX: [number, number, number, number] = [0, -0.12, 0.31, 0.06];
+/** 前ばねの そり（まん中が ふくらむ。たたむと まるい 屋根に なる） */
+const iragaBend = (u: number, v: number) => -0.012 * Math.sin(Math.PI * v) * (0.25 + 0.75 * u);
 const iragaHind = (s: THREE.Shape) => {
   s.moveTo(0, -0.03);
   s.bezierCurveTo(0.08, -0.04, 0.18, -0.08, 0.2, -0.13);
@@ -527,7 +532,19 @@ function iragaWing() {
     g.moveTo(X(0.3), Y(0.05));
     g.lineTo(X(0.2), Y(-0.02));
     g.stroke();
+    scaleGrain(g, s, 751);
+    // ふちの 毛（縁毛）
+    outline(g, iragaFore, X, Y, L(0.012), 'rgba(120,80,40,0.55)');
   });
+}
+
+/** 鱗粉の こまかい むら（ガの はねが 紙の ように 見えない） */
+function scaleGrain(g: CanvasRenderingContext2D, s: number, seed: number) {
+  const r = rng(seed);
+  for (let i = 0; i < 4000; i++) {
+    g.fillStyle = r() < 0.5 ? 'rgba(255,240,200,0.12)' : 'rgba(60,40,20,0.1)';
+    g.fillRect(r() * s, r() * s, 1 + r(), 2 + r() * 2);
+  }
 }
 
 /** サドルバックキャタピラーの おとなの 前ばね：こげ茶の ビロードに シナモン色の むら、先に 白い 点 1〜3 こ、内がわの まん中に 1 こ（docs/visitors-research-13.md） */
@@ -582,7 +599,7 @@ function SlugMoth({ anim, look }: { anim: AnimRef; look: SlugMothLook }) {
   const body = useBodyMotion(anim, 0.4);
   const wings = useRef<THREE.Group>(null);
   const fur = useMemo<MatOpts>(() => ({ roughness: 1, sheen: 1, sheenColor: look.sheen, map: fuzzTexture(), bumpMap: grainBump(66, 128), bumpScale: 2 }), [look]);
-  const foreMat = useMemo(() => mat('#ffffff', { map: look.fore(), roughness: 0.9, sheen: 0.6, sheenColor: look.sheen, side: THREE.DoubleSide }), [look]);
+  const foreMat = useMemo(() => mat('#ffffff', { map: look.fore(), roughness: 0.9, sheen: 0.8, sheenColor: look.sheen, bumpMap: grainBump(67, 128), bumpScale: 0.6, side: THREE.DoubleSide }), [look]);
   const hindMat = useMemo(() => mat(look.hind, { roughness: 0.9, sheen: 0.6, sheenColor: look.sheen, side: THREE.DoubleSide }), [look]);
   useFrame(() => {
     const a = anim.current;
@@ -594,10 +611,10 @@ function SlugMoth({ anim, look }: { anim: AnimRef; look: SlugMothLook }) {
         const s = i === 0 ? 1 : -1;
         // 先に 後ろへ たたんで（y）から、からだの 軸の まわりに かたむけて 屋根に する（z）
         c.rotation.order = 'ZYX';
-        c.rotation.z = s * (beat - rest * 0.42);
+        c.rotation.z = s * (beat - rest * 0.82);
         c.rotation.y = s * rest * 1.35;
-        // たたむと はねの 内がわの ふちが まん中を こえて もちあがるので、外へ・下へ ずらして せなかの 上で あわせる
-        c.position.set(s * 0.07 * rest, 0.005 * rest, 0);
+        // たたむと はねの 内がわの ふちが まん中を こえて もちあがるので、外へ ずらして せなかの 上で あわせる
+        c.position.set(s * 0.03 * rest, 0.004 * rest, 0);
         // とまって いる ときの 後ろばねは 前ばねの 下に かくれる
         c.children[0]?.children[1]?.scale.setScalar(Math.max(0.001, a.flap));
       });
@@ -607,24 +624,26 @@ function SlugMoth({ anim, look }: { anim: AnimRef; look: SlugMothLook }) {
     <group ref={body} position={[0, 0.04, 0]}>
       <Part geometry={bodyGeo('iragaBody', [[-0.15, 0, 0.015, -0.015], [-0.13, 0.035, 0.035, -0.035], [-0.05, 0.048, 0.048, -0.042], [0.03, 0.05, 0.05, -0.045], [0.08, 0.038, 0.04, -0.035], [0.1, 0.02, 0.02, -0.02]], { segs: [-0.13, -0.01, 5, 0.04] })} color={look.fur} surface={fur} castShadow />
       <Part geometry={GEO.sphere()} color={look.head} surface={fur} position={[0, 0.0, 0.11]} scale={[0.03, 0.03, 0.026]} />
-      <CompoundEye position={[0.022, 0.0, 0.122]} size={0.012} color={look.eye} />
-      <CompoundEye position={[-0.022, 0.0, 0.122]} size={0.012} color={look.eye} />
+      {/* 胸の 前の 毛の ふさ（えり） */}
+      <Part geometry={GEO.sphere()} color={look.fur} surface={fur} position={[0, 0.035, 0.085]} rotation={[0.5, 0, 0]} scale={[0.042, 0.022, 0.03]} />
+      <CompoundEye position={[0.022, 0.0, 0.122]} size={0.0095} color={look.eye} />
+      <CompoundEye position={[-0.022, 0.0, 0.122]} size={0.0095} color={look.eye} />
       <Antenna position={[0.01, 0.022, 0.125]} side={1} length={0.07} thick={0.004} kind="filiform" color={look.antenna} anim={anim} rotation={[-0.3, 0.5, 0]} />
       <Antenna position={[-0.01, 0.022, 0.125]} side={-1} length={0.07} thick={0.004} kind="filiform" color={look.antenna} anim={anim} rotation={[-0.3, 0.5, 0]} />
       <group ref={wings} position={[0, 0.05, 0.06]}>
         {[1, -1].map((s) => (
           <group key={s}>
             <group scale={[s, 1, 1]} rotation={[Math.PI / 2, 0, 0]}>
-              <mesh geometry={shapeGeo('iragaFore', iragaFore)} material={foreMat} castShadow />
-              <mesh geometry={shapeGeo('iragaHind', iragaHind)} material={hindMat} position={[0, 0, 0.003]} />
+              <mesh geometry={curvedShapeGeo('iragaFore', iragaFore, iragaBend)} material={foreMat} castShadow />
+              <mesh geometry={curvedShapeGeo('iragaHind', iragaHind, iragaBend)} material={hindMat} position={[0, 0, 0.003]} />
             </group>
           </group>
         ))}
       </group>
       {[0, 1, 2].map((p) => (
         <group key={p} position={[0, -0.01, 0.08 - p * 0.03]}>
-          <Leg position={[0.025, 0, 0]} side={1} pair={p} spec={IRAGA_LEG} color={look.leg} anim={anim} spread={0.35} />
-          <Leg position={[-0.025, 0, 0]} side={-1} pair={p} spec={IRAGA_LEG} color={look.leg} anim={anim} spread={0.35} />
+          <Leg position={[0.025, 0, 0]} side={1} pair={p} spec={IRAGA_LEG} color={look.leg} anim={anim} spread={0.12} />
+          <Leg position={[-0.025, 0, 0]} side={-1} pair={p} spec={IRAGA_LEG} color={look.leg} anim={anim} spread={0.12} />
         </group>
       ))}
     </group>

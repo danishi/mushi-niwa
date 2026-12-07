@@ -1,11 +1,11 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { leafGeometry } from '../three/Diorama';
 import { GEO, mat, SURF } from '../three/materials';
 import { fuzzTexture, grainBump, leafTexture, mothWing, paint, striaeNormal, veinWing, wrinkleBump } from '../three/textures';
 import { larvaReach, M, useBodyMotion } from './common';
-import { bodyGeo, segmentGeo, shapeGeo, shellGeo, cocoonGeo } from './geom';
+import { bodyGeo, cachedTube, cocoonGeo, curvedShapeGeo, segmentGeo, shapeGeo, shellGeo } from './geom';
 import { Antenna, CompoundEye, Leg, Part, type LegSpec } from './parts';
 import type { ModelProps } from './registry';
 
@@ -308,8 +308,9 @@ export function KaikoLarva({ anim, molts }: ModelProps) {
       const lift = Math.max(0, Math.sin(a.gait * 1.5 - i * 0.7)) * 0.03 * a.walk;
       const [rx, ry] = larvaReach(a, i);
       m.position.set(rx, 0.13 + lift + ry, 0.5 - i * 0.09);
-      const r = 0.12 + (i === 2 ? 0.012 : 0) - (i > N - 3 ? (i - (N - 3)) * 0.02 : 0) - (i === 0 ? 0.02 : 0);
-      m.scale.set(r, r * 0.92, r * 0.7);
+      // 胸の 2・3 節目は もりあがり、前と おしりは 細い
+      const r = 0.12 + (i === 1 ? 0.012 : i === 2 ? 0.02 : 0) - (i > N - 3 ? (i - (N - 3)) * 0.02 : 0) - (i === 0 ? 0.025 : 0);
+      m.scale.set(r, r * (i === 1 || i === 2 ? 1.0 : 0.9), r * 0.82);
     }
     if (head.current) {
       // 食べるときは 頭を 左右に ふる。ひまな ときは 頭を 持ち上げて まわりを さぐる
@@ -329,7 +330,7 @@ export function KaikoLarva({ anim, molts }: ModelProps) {
               segs.current[i] = m;
             }}
             geometry={segmentGeo()}
-            color={i % 2 ? '#ece8de' : '#e6e1d4'}
+            color={i % 2 ? '#ecebe3' : '#e3e2d8'}
             surface={skin}
             castShadow={i % 3 === 0}
             part={i === 2 ? 'eyespot' : i >= 6 && i <= 9 ? 'prolegs' : 'spiracle'}
@@ -342,17 +343,23 @@ export function KaikoLarva({ anim, molts }: ModelProps) {
             ) : null}
             {i >= 6 && i <= 9 ? (
               <>
-                <M color="#ddd6c6" surface={skin} position={[0.55, -0.78, 0]} scale={[0.24, 0.24, 0.28]} part="prolegs" />
-                <M color="#ddd6c6" surface={skin} position={[-0.55, -0.78, 0]} scale={[0.24, 0.24, 0.28]} part="prolegs" />
+                {[1, -1].map((s) => (
+                  <group key={s} position={[s * 0.5, -0.8, 0]}>
+                    {/* 腹あし：みじかい 筒で、先に かぎ状の 毛（こげ茶の 輪） */}
+                    <M geo={GEO.cylinder()} color="#ddd8cc" surface={skin} scale={[0.2, 0.32, 0.24]} part="prolegs" />
+                    <M geo={GEO.cylinder()} color="#8a6a48" surface={{ roughness: 0.6 }} position={[0, -0.17, 0]} scale={[0.2, 0.04, 0.24]} part="prolegs" />
+                  </group>
+                ))}
               </>
             ) : null}
           </Part>
         ))}
-        {/* 眼状紋（三日月の もよう）と 腹の 半月もよう */}
+        {/* 眼状紋（胸の 三日月の もよう）、星状紋、腹の 半月紋 */}
         {[1, -1].map((s) => (
           <group key={s}>
-            <M color="#7c7468" position={[s * 0.05, 0.235, 0.33]} rotation={[0.3, 0, s * 0.5]} scale={[0.04, 0.012, 0.02]} part="eyespot" />
-            <M color="#9b9284" position={[s * 0.05, 0.225, -0.05]} rotation={[0.1, 0, s * 0.3]} scale={[0.03, 0.01, 0.018]} />
+            <M color="#8a8174" position={[s * 0.055, 0.245, 0.33]} rotation={[0.35, s * 0.3, s * 0.55]} scale={[0.045, 0.012, 0.022]} part="eyespot" />
+            <M color="#8f8678" position={[s * 0.04, 0.237, 0.08]} scale={[0.012, 0.006, 0.012]} />
+            <M color="#7f7668" position={[s * 0.05, 0.228, -0.07]} rotation={[0.1, s * 0.2, s * 0.35]} scale={[0.035, 0.01, 0.022]} />
           </group>
         ))}
         <group ref={head} position={[0, 0.12, 0.58]}>
@@ -372,25 +379,44 @@ export function KaikoLarva({ anim, molts }: ModelProps) {
   );
 }
 
-/** まゆ：1 本の 長い糸で つくった 白い おうち（毛羽だった 表面） */
+/** まゆの まわりの けば（はじめに はいた 糸）。まゆを まぶしに つなぐ */
+const FLOSS: Array<Array<[number, number, number]>> = (() => {
+  const r = (k: number) => Math.sin(k * 12.9898) * 0.5 + 0.5;
+  return Array.from({ length: 22 }, (_, i) => {
+    const a = (i / 22) * Math.PI * 2 + r(i) * 0.3;
+    const x0 = Math.cos(a) * 0.22;
+    const z0 = Math.sin(a) * 0.12;
+    const out = 0.04 + r(i) * 0.07;
+    const y0 = 0.1 + r(i + 3) * 0.16;
+    return [
+      [x0, y0, z0],
+      [x0 + Math.cos(a) * out * 0.5, y0 + (r(i + 5) - 0.5) * 0.06, z0 + Math.sin(a) * out * 0.5 + (r(i + 6) - 0.5) * 0.03],
+      [x0 + Math.cos(a) * out, Math.max(0.015, y0 - 0.05 - r(i + 7) * 0.08), z0 + Math.sin(a) * out],
+    ];
+  });
+})();
+
+/** まゆ：1 本の 長い糸で つくった 白い おうち（毛羽だった 表面）。うしろに まぶし（紙の しきり）の かど */
 export function KaikoCocoon({ anim }: ModelProps) {
   const ref = useRef<THREE.Group>(null);
   const silk = useMemo(() => ({ roughness: 1, sheen: 1, sheenColor: '#ffffff', map: fuzzTexture(), bumpMap: grainBump(51, 128), bumpScale: 2 }), []);
+  const floss = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.28, roughness: 1, depthWrite: false }), []);
+  useEffect(() => () => floss.dispose(), [floss]);
   useFrame(() => {
     const a = anim.current;
     if (ref.current) ref.current.rotation.z = Math.sin(a.t * 30) * 0.03 * a.shiver;
   });
   return (
-    <group ref={ref}>
-      {/* まぶし（紙の しきり） */}
-      <M geo={GEO.box()} color="#d9cbb0" surface={{ roughness: 0.95 }} position={[0, 0.25, -0.25]} scale={[0.9, 0.5, 0.02]} />
-      <M geo={GEO.box()} color="#d9cbb0" surface={{ roughness: 0.95 }} position={[-0.45, 0.25, 0]} scale={[0.02, 0.5, 0.5]} />
-      <Part geometry={cocoonGeo()} color="#f7f3ea" surface={silk} position={[0, 0.18, 0]} rotation={[0, 0, Math.PI / 2]} scale={[0.26, 0.28, 0.26]} castShadow part="cocoon" />
-      {/* まわりの けば（糸の もや） */}
-      <mesh position={[0, 0.18, 0]} scale={[0.42, 0.24, 0.26]} userData={{ part: 'cocoon' }}>
-        <sphereGeometry args={[1, 16, 12]} />
-        <meshStandardMaterial color="#ffffff" transparent opacity={0.25} roughness={1} depthWrite={false} />
-      </mesh>
+    <group>
+      {/* まぶし：まゆの うしろと 下だけ（まゆが よく 見える） */}
+      <M geo={GEO.box()} color="#d9cbb0" surface={{ roughness: 0.95 }} position={[0, 0.006, -0.05]} scale={[0.9, 0.012, 0.6]} />
+      <M geo={GEO.box()} color="#cfc0a2" surface={{ roughness: 0.95 }} position={[0, 0.14, -0.35]} scale={[0.9, 0.28, 0.015]} />
+      <group ref={ref}>
+        <Part geometry={cocoonGeo()} color="#f7f3ea" surface={silk} position={[0, 0.18, 0]} rotation={[0, 0, Math.PI / 2]} scale={[0.26, 0.28, 0.26]} castShadow part="cocoon" />
+        {FLOSS.map((pts, i) => (
+          <mesh key={i} geometry={cachedTube(`floss2-${i}`, pts, 0.0025, 0.0012, 10, 4)} material={floss} userData={{ part: 'cocoon' }} />
+        ))}
+      </group>
     </group>
   );
 }
@@ -398,65 +424,77 @@ export function KaikoCocoon({ anim }: ModelProps) {
 /** カイコガの 前ばね：先が かぎのように とがる（鎌状）。後ろばねは 小さく まるい */
 const kaikoFore = (s: THREE.Shape) => {
   s.moveTo(0, 0.02);
-  s.bezierCurveTo(0.12, 0.08, 0.28, 0.08, 0.4, 0.02);
-  s.bezierCurveTo(0.36, -0.02, 0.35, -0.1, 0.3, -0.2);
+  s.bezierCurveTo(0.12, 0.07, 0.28, 0.08, 0.4, 0.04);
+  s.bezierCurveTo(0.37, 0.0, 0.35, -0.08, 0.31, -0.19);
   s.bezierCurveTo(0.2, -0.17, 0.08, -0.12, 0, -0.06);
 };
 const kaikoHind = (s: THREE.Shape) => {
   s.moveTo(0, -0.04);
-  s.bezierCurveTo(0.1, -0.06, 0.22, -0.12, 0.24, -0.2);
-  s.bezierCurveTo(0.2, -0.3, 0.08, -0.3, 0, -0.16);
+  s.bezierCurveTo(0.1, -0.05, 0.22, -0.1, 0.25, -0.18);
+  s.bezierCurveTo(0.22, -0.29, 0.08, -0.3, 0, -0.17);
 };
+const KAIKO_FORE_BOX: [number, number, number, number] = [0, -0.19, 0.4, 0.07];
+const KAIKO_HIND_BOX: [number, number, number, number] = [0, -0.29, 0.25, -0.04];
+/** はねの ゆるい ふくらみ（板の ように 見えない） */
+const kaikoBend = (u: number, v: number) => -0.02 * Math.sin(Math.PI * v) * (0.3 + 0.7 * u);
 
-const K_LEG: LegSpec = { femur: 0.1, tibia: 0.1, tarsus: 0.08, thick: 0.016, tarsi: 5 };
+const K_LEG: LegSpec = { femur: 0.09, tibia: 0.09, tarsus: 0.07, thick: 0.02, tarsi: 5 };
 
-/** 成虫：白い 毛に おおわれた ずんぐりした ガ。くしのような 触角。はねは あるが 飛べない */
+const kaikoThoraxGeo = () =>
+  bodyGeo('kaikoThorax2', [[0.0, 0.05, 0.2, 0.12], [0.04, 0.085, 0.265, 0.085], [0.1, 0.095, 0.285, 0.08], [0.16, 0.08, 0.27, 0.09], [0.2, 0.045, 0.235, 0.115]], { nt: 1.8 });
+const kaikoAbdomenGeo = () =>
+  bodyGeo('kaikoAbdomen2', [[-0.32, 0, 0.15, 0.13], [-0.3, 0.03, 0.17, 0.11], [-0.22, 0.07, 0.21, 0.08], [-0.1, 0.088, 0.235, 0.07], [0.0, 0.082, 0.235, 0.08], [0.03, 0.06, 0.22, 0.1]], { segs: [-0.3, 0.0, 7, 0.07] });
+
+/** 成虫：白い 毛に おおわれた ずんぐりした ガ。くしのような 触角。はねは あるが 飛べない（はねを ふるわせて 歩く） */
 export function KaikoAdult({ anim }: ModelProps) {
   const body = useBodyMotion(anim, 0.4);
   const wings = useRef<THREE.Group>(null);
   const fur = useMemo(() => ({ roughness: 1, sheen: 1, sheenColor: '#ffffff', map: fuzzTexture(), bumpMap: grainBump(61, 128), bumpScale: 2 }), []);
-  const wingMat = useMemo(() => mat('#ffffff', { roughness: 0.9, sheen: 0.8, map: mothWing([0, -0.2, 0.4, 0.07]), side: THREE.DoubleSide }), []);
-  const hindMat = useMemo(() => mat('#f6f1e6', { roughness: 0.9, sheen: 0.8, map: mothWing([0, -0.3, 0.24, -0.04]), side: THREE.DoubleSide }), []);
+  const wingMat = useMemo(() => mat('#ffffff', { roughness: 0.9, sheen: 0.8, sheenColor: '#ffffff', map: mothWing(KAIKO_FORE_BOX, [0.2, -0.04]), bumpMap: grainBump(67, 128), bumpScale: 0.5, side: THREE.DoubleSide }), []);
+  const hindMat = useMemo(() => mat('#f6f1e6', { roughness: 0.9, sheen: 0.8, sheenColor: '#ffffff', map: mothWing(KAIKO_HIND_BOX), side: THREE.DoubleSide }), []);
+  const fore = curvedShapeGeo('kaikoFore2', kaikoFore, kaikoBend);
+  const hind = curvedShapeGeo('kaikoHind2', kaikoHind, kaikoBend);
   useFrame(() => {
     const a = anim.current;
-    // 歩くときに はねを こまかく ふるわせる（飛べない）
+    // 歩くときに はねを こまかく ふるわせる（飛べない）。ふだんは 背中に ゆるい 屋根の ように ひらいて おく
     if (wings.current) {
       const buzz = Math.sin(a.t * 45) * (0.12 * (a.walk + a.bounce) + 0.3 * a.fan);
-      const lift = 0.14 + a.fan * 0.3 - a.sleep * 0.1;
-      wings.current.children[0]!.rotation.z = lift + buzz;
-      wings.current.children[1]!.rotation.z = -lift - buzz;
+      const lift = -0.22 + a.fan * 0.45 - a.sleep * 0.05;
+      wings.current.children.forEach((c, i) => {
+        const s = i === 0 ? 1 : -1;
+        c.rotation.order = 'ZYX';
+        c.rotation.z = s * (lift + buzz);
+        c.rotation.y = s * (0.55 - a.fan * 0.3);
+      });
     }
   });
   return (
     <group ref={body} scale={1.3}>
-      {/* ふとい はら（節の くびれ）と、もこもこの 胸 */}
-      <Part
-        geometry={bodyGeo('kaikoAbdomen', [[-0.29, 0, 0.15, 0.15], [-0.27, 0.05, 0.19, 0.11], [-0.18, 0.1, 0.24, 0.065], [-0.05, 0.112, 0.25, 0.055], [0.05, 0.095, 0.24, 0.07], [0.09, 0.07, 0.22, 0.09]], { segs: [-0.27, 0.05, 6, 0.07] })}
-        color="#efe9dc"
-        surface={fur}
-        castShadow
-        part="wings"
-      />
-      <Part geometry={GEO.sphere()} color="#f3eee3" surface={fur} position={[0, 0.18, 0.14]} scale={0.1} castShadow part="mouth" />
-      <Part geometry={GEO.sphere()} color="#e9e2d2" surface={fur} position={[0, 0.16, 0.24]} scale={[0.06, 0.055, 0.05]} part="mouth" />
-      <CompoundEye position={[0.045, 0.17, 0.26]} size={0.022} color="#1a1715" />
-      <CompoundEye position={[-0.045, 0.17, 0.26]} size={0.022} color="#1a1715" />
-      <Antenna position={[0.03, 0.21, 0.25]} side={1} length={0.2} thick={0.007} kind="bipectinate" color="#5a5146" anim={anim} rotation={[-0.3, 0.4, 0]} part="antenna" />
-      <Antenna position={[-0.03, 0.21, 0.25]} side={-1} length={0.2} thick={0.007} kind="bipectinate" color="#5a5146" anim={anim} rotation={[-0.3, 0.4, 0]} part="antenna" />
-      <group ref={wings} position={[0, 0.22, 0.06]}>
+      {/* もこもこの 胸と、節の くびれの ある ふとい 腹 */}
+      <Part geometry={kaikoThoraxGeo()} color="#f3eee3" surface={fur} castShadow part="mouth" />
+      <Part geometry={kaikoAbdomenGeo()} color="#efe9dc" surface={fur} castShadow part="wings" />
+      {/* えりの 毛の ふさ */}
+      <Part geometry={GEO.sphere()} color="#f6f2e8" surface={fur} position={[0, 0.24, 0.18]} rotation={[0.5, 0, 0]} scale={[0.075, 0.035, 0.04]} part="mouth" />
+      {/* 頭：胸の 下に 小さく、黒い 目 */}
+      <Part geometry={GEO.sphere()} color="#e9e2d2" surface={fur} position={[0, 0.175, 0.225]} scale={[0.055, 0.05, 0.045]} part="mouth" />
+      <CompoundEye position={[0.042, 0.18, 0.24]} size={0.02} color="#1a1715" />
+      <CompoundEye position={[-0.042, 0.18, 0.24]} size={0.02} color="#1a1715" />
+      <Antenna position={[0.025, 0.215, 0.24]} side={1} length={0.19} thick={0.007} kind="bipectinate" color="#4a4238" anim={anim} rotation={[-0.2, 0.45, 0]} part="antenna" />
+      <Antenna position={[-0.025, 0.215, 0.24]} side={-1} length={0.19} thick={0.007} kind="bipectinate" color="#4a4238" anim={anim} rotation={[-0.2, 0.45, 0]} part="antenna" />
+      <group ref={wings} position={[0, 0.255, 0.11]}>
         {[1, -1].map((s) => (
           <group key={s}>
             <group scale={[s, 1, 1]} rotation={[Math.PI / 2, 0, 0]}>
-              <mesh geometry={shapeGeo('kaikoFore', kaikoFore)} material={wingMat} castShadow userData={{ part: 'wings' }} />
-              <mesh geometry={shapeGeo('kaikoHind', kaikoHind)} material={hindMat} position={[0, 0, 0.004]} userData={{ part: 'wings' }} />
+              <mesh geometry={fore} material={wingMat} castShadow userData={{ part: 'wings' }} />
+              <mesh geometry={hind} material={hindMat} position={[0.01, -0.02, 0.006]} userData={{ part: 'wings' }} />
             </group>
           </group>
         ))}
       </group>
       {[0, 1, 2].map((p) => (
-        <group key={p} position={[0, 0.09, 0.1 - p * 0.08]}>
-          <Leg position={[0.05, 0, 0]} side={1} pair={p} spec={K_LEG} color="#d6ccb8" anim={anim} />
-          <Leg position={[-0.05, 0, 0]} side={-1} pair={p} spec={K_LEG} color="#d6ccb8" anim={anim} />
+        <group key={p} position={[0, 0.12, 0.15 - p * 0.055]}>
+          <Leg position={[0.05, 0, 0]} side={1} pair={p} spec={K_LEG} color="#e2d9c6" anim={anim} />
+          <Leg position={[-0.05, 0, 0]} side={-1} pair={p} spec={K_LEG} color="#e2d9c6" anim={anim} />
         </group>
       ))}
     </group>

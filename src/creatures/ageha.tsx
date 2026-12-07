@@ -47,7 +47,8 @@ export function AgehaLarva({ anim, molts }: ModelProps) {
   const colors = useMemo(
     () =>
       Array.from({ length: N }, (_, i) => {
-        if (fifth) return i === 4 ? '#c9d9a0' : i <= 3 ? '#86b84a' : '#7fb045';
+        // 5 齢：胸は あかるい 黄みどり、4 節目に 黒っぽい 帯（白い 点）、腹は すこし こい みどり
+        if (fifth) return i === 4 ? '#5a5634' : i <= 3 ? '#8cbf4e' : i % 2 ? '#7cad44' : '#80b247';
         // 白い「くら」もよう（中ほど）と おしり
         return i === 6 || i === 7 || i === N - 1 ? '#efece2' : i % 2 ? '#3e2f22' : '#4a3828';
       }),
@@ -62,8 +63,8 @@ export function AgehaLarva({ anim, molts }: ModelProps) {
       const [rx, ry] = larvaReach(a, i);
       m.position.set(rx, 0.15 + lift + ry, 0.5 - i * 0.1);
       // 胸（前から 2〜4 番目）が ふくらんでいる
-      const r = 0.12 + (i >= 1 && i <= 3 ? 0.035 : 0) - (i > N - 3 ? (i - (N - 3)) * 0.025 : 0);
-      m.scale.set(r, r * 0.95, r * 0.72);
+      const r = 0.12 + (i >= 1 && i <= 3 ? (i === 2 ? 0.042 : 0.03) : 0) - (i === 0 ? 0.015 : 0) - (i > N - 3 ? (i - (N - 3)) * 0.025 : 0);
+      m.scale.set(r, r * 0.95, r * 0.84);
     }
     // 頭と 胸あしは 先頭の 節に ついて 動く
     if (front.current) {
@@ -103,8 +104,15 @@ export function AgehaLarva({ anim, molts }: ModelProps) {
                 <M color="#4d6fa3" position={[0.006, 0.004, 0.012]} scale={[0.012, 0.01, 0.005]} part="eyespot" />
               </group>
             ))}
-            <M geo={GEO.box()} color="#4b3a26" position={[0, 0.27, 0.2]} rotation={[0.3, 0, 0]} scale={[0.25, 0.012, 0.03]} part="pattern" />
-            <M geo={GEO.box()} color="#e8ecd8" position={[0, 0.23, -0.05]} rotation={[0.1, 0, 0]} scale={[0.24, 0.012, 0.04]} part="pattern" />
+            {/* 4 節目の 帯の 白い 点と、腹の わきの ななめの 帯 */}
+            {[-0.06, 0, 0.06].map((x) => (
+              <M key={x} color="#eef0e0" position={[x, 0.27, 0.11]} scale={[0.014, 0.008, 0.012]} part="pattern" />
+            ))}
+            {[0, 1, 2].map((k) =>
+              [1, -1].map((s) => (
+                <M key={`${k}${s}`} geo={GEO.box()} color="#4a4a30" position={[s * 0.115, 0.15, -0.06 - k * 0.12]} rotation={[0.6, 0, s * 0.25]} scale={[0.01, 0.012, 0.08]} part="pattern" />
+              )),
+            )}
           </>
         ) : null}
         <group ref={front}>
@@ -132,8 +140,14 @@ export function AgehaLarva({ anim, molts }: ModelProps) {
           </group>
         ))}
         </group>
+        {/* 腹あし：みじかい 筒で、先に かぎ状の 毛 */}
         {[0.06, -0.04, -0.14, -0.24, -0.44].map((z) =>
-          [1, -1].map((s) => <M key={`${z}${s}`} color={fifth ? '#6d9d3a' : '#3e2f22'} position={[s * 0.07, 0.04, z]} scale={[0.035, 0.045, 0.04]} />),
+          [1, -1].map((s) => (
+            <group key={`${z}${s}`} position={[s * 0.05, 0.05, z]}>
+              <M geo={GEO.cylinder()} color={fifth ? '#86b450' : '#3e2f22'} scale={[0.028, 0.08, 0.032]} />
+              <M geo={GEO.cylinder()} color="#5a4630" position={[0, -0.042, 0]} scale={[0.028, 0.008, 0.032]} />
+            </group>
+          )),
         )}
       </group>
     </group>

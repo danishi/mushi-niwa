@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { sharedGeo } from '../three/materials';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** 根元から先へ細くなるチューブ（角・触角・脚など） */
 export function taperedTube(points: THREE.Vector3[], r0: number, r1: number, segs = 16, radial = 8): THREE.BufferGeometry {
@@ -46,6 +46,55 @@ export function shapeGeo(key: string, build: (s: THREE.Shape) => void, depth = 0
       uv[i * 2 + 1] = (pos.getY(i) - b.min.y) / (b.max.y - b.min.y || 1);
     }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
+/** 三角形を 4 つに わける（ShapeGeometry は 内がわに 頂点が ないので、そらせる 前に こまかく する） */
+function subdivide(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const src = g.index ? g.toNonIndexed() : g;
+  const P = src.attributes.position as THREE.BufferAttribute;
+  const U = src.attributes.uv as THREE.BufferAttribute;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const v = (a: THREE.BufferAttribute, i: number, n: number) => Array.from({ length: n }, (_, k) => a.array[i * n + k]!);
+  const mid = (a: number[], b: number[]) => a.map((x, k) => (x + b[k]!) / 2);
+  for (let t = 0; t < P.count; t += 3) {
+    const p = [v(P, t, 3), v(P, t + 1, 3), v(P, t + 2, 3)];
+    const u = [v(U, t, 2), v(U, t + 1, 2), v(U, t + 2, 2)];
+    const pm = [mid(p[0]!, p[1]!), mid(p[1]!, p[2]!), mid(p[2]!, p[0]!)];
+    const um = [mid(u[0]!, u[1]!), mid(u[1]!, u[2]!), mid(u[2]!, u[0]!)];
+    const tris: Array<[number[], number[]][]> = [
+      [[p[0]!, u[0]!], [pm[0]!, um[0]!], [pm[2]!, um[2]!]],
+      [[pm[0]!, um[0]!], [p[1]!, u[1]!], [pm[1]!, um[1]!]],
+      [[pm[2]!, um[2]!], [pm[1]!, um[1]!], [p[2]!, u[2]!]],
+      [[pm[0]!, um[0]!], [pm[1]!, um[1]!], [pm[2]!, um[2]!]],
+    ];
+    for (const tri of tris)
+      for (const [pp, uu] of tri) {
+        pos.push(...pp);
+        uv.push(...uu);
+      }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return out;
+}
+
+/**
+ * はねなどの 平たい 形を そらせる。bend(u, v) は 形の 外接矩形の 中の 位置（0..1）で、面の 法線（+Z）方向への ずれを かえす。
+ * 鱗粉の はねの ゆるい ふくらみ・ガの 屋根の 丸みに 使う（板の ように 見えない）。
+ */
+export function curvedShapeGeo(key: string, build: (s: THREE.Shape) => void, bend: (u: number, v: number) => number, levels = 2): THREE.BufferGeometry {
+  return sharedGeo(`curved:${key}`, () => {
+    let g = shapeGeo(key, build).clone();
+    for (let i = 0; i < levels; i++) g = subdivide(g);
+    const P = g.attributes.position as THREE.BufferAttribute;
+    const U = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) + bend(U.getX(i), U.getY(i)));
+    g = mergeVertices(g, 1e-5);
     g.computeVertexNormals();
     return g;
   });

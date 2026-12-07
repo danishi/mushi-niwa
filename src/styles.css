@@ -2451,6 +2451,19 @@ ruby rt {
 }
 
 /* ── むしレース ── */
+.race-title {
+  padding: 4px 18px 5px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+
+.race-title-sub {
+  font-size: 0.7em;
+  color: var(--c-ink-soft);
+}
+
 .race-pick {
   max-height: 60%;
   padding: 10px 12px;
@@ -2533,6 +2546,18 @@ ruby rt {
 }
 .t-flowers {
   --t: #ff8fab;
+}
+.t-leaves {
+  --t: #d9822b;
+}
+.t-mud {
+  --t: #7a5638;
+}
+.t-rocks {
+  --t: #9e958a;
+}
+.t-log {
+  --t: #8d6e63;
 }
 .t-goal {
   --t: #4a3b2a;

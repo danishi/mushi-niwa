@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPECIES_RACE, VISITOR_RACE, type RaceStyle } from '../data/race';
+import { SPECIES_RACE, VENUE_ORDER, VENUES, VISITOR_RACE, type RaceStyle } from '../data/race';
 import { SPECIES_ORDER } from '../data/species';
 import { VISITOR_ORDER } from '../data/visitors';
 import { rng } from '../three/rng';
@@ -9,6 +9,7 @@ import {
   groundAt,
   makeCourse,
   pickRacers,
+  pickVenue,
   RACERS,
   READY_SECONDS,
   refKey,
@@ -67,8 +68,12 @@ describe('racers', () => {
   it('shows good terrain hints from the real way each moves', () => {
     expect(goodTerrains(traitsOf({ kind: 'visitor', id: 'oniyanma' }))).toContain('water');
     expect(goodTerrains(traitsOf({ kind: 'visitor', id: 'tonosama' }))).toContain('grass');
-    expect(goodTerrains(traitsOf({ kind: 'species', id: 'gengorou' }))).toEqual(['water']);
-    expect(goodTerrains(traitsOf({ kind: 'visitor', id: 'amagaeru' }))).toEqual(expect.arrayContaining(['grass', 'water']));
+    // ゲンゴロウは みずたまりと、まるたばしの 下の 小川
+    expect(goodTerrains(traitsOf({ kind: 'species', id: 'gengorou' }))).toEqual(['water', 'log']);
+    expect(goodTerrains(traitsOf({ kind: 'visitor', id: 'dangomushi' }))).toEqual(expect.arrayContaining(['leaves', 'mud']));
+    expect(goodTerrains(traitsOf({ kind: 'visitor', id: 'tonosama' }))).toContain('rocks');
+    expect(goodTerrains(traitsOf({ kind: 'species', id: 'kabutomushi' }))).toEqual(expect.arrayContaining(['sand', 'log']));
+    expect(goodTerrains(traitsOf({ kind: 'visitor', id: 'amagaeru' }))).toEqual(expect.arrayContaining(['grass', 'water', 'mud', 'rocks']));
     // みつを すう チョウは はなばたけで よりみち するので とくいに しない
     expect(goodTerrains(traitsOf({ kind: 'species', id: 'namiageha' }))).not.toContain('flowers');
   });
@@ -85,13 +90,43 @@ describe('course', () => {
     expect(c.length).toBe(c.segments.at(-1)!.to);
   });
 
-  it('raises the ground only on the hill', () => {
-    const c = makeCourse(rng(2));
-    for (const s of c.segments) {
-      const h = groundAt(c, (s.from + s.to) / 2);
-      if (s.terrain === 'hill') expect(h).toBeGreaterThan(0.3);
-      else expect(h).toBe(0);
+  it('raises the ground only on the hill and the log bridge', () => {
+    for (const v of VENUE_ORDER) {
+      const c = makeCourse(rng(2), v);
+      for (const s of c.segments) {
+        const h = groundAt(c, (s.from + s.to) / 2);
+        if (s.terrain === 'hill') expect(h).toBeGreaterThan(0.3);
+        else if (s.terrain === 'log') {
+          expect(h).toBeGreaterThan(0.1);
+          // 岸から 丸太へ なめらかに のぼる
+          expect(groundAt(c, s.from + 0.01)).toBeLessThan(0.01);
+        } else expect(h).toBe(0);
+      }
     }
+  });
+
+  it('builds each venue from its own terrains', () => {
+    const r = rng(3);
+    for (const v of VENUE_ORDER) {
+      for (let n = 0; n < 20; n++) {
+        const c = makeCourse(r, v);
+        expect(c.venue).toBe(v);
+        for (const s of c.segments.slice(1, -1)) expect(VENUES[v].terrains).toContain(s.terrain);
+      }
+    }
+  });
+
+  it('moves to a different venue each time', () => {
+    const r = rng(4);
+    let prev = pickVenue(r);
+    const seen = new Set([prev]);
+    for (let n = 0; n < 60; n++) {
+      const v = pickVenue(r, prev);
+      expect(v).not.toBe(prev);
+      seen.add(v);
+      prev = v;
+    }
+    expect(seen.size).toBe(VENUE_ORDER.length);
   });
 });
 
@@ -129,7 +164,8 @@ describe('race', () => {
 
   it('lets a nectar-drinking butterfly stop by the flowers', () => {
     const r = rng(12);
-    const c = makeCourse(r);
+    let c = makeCourse(r);
+    while (!c.segments.some((s) => s.terrain === 'flowers')) c = makeCourse(r);
     const { events } = run(startRace([{ kind: 'species', id: 'namiageha' }, ...field.slice(1)], c, 0, r), r);
     expect(events.some((e) => e.type === 'nectar' && e.i === 0)).toBe(true);
   });
@@ -145,7 +181,7 @@ describe('race', () => {
     const entries = new Map<RaceStyle, number>();
     for (let n = 0; n < 500; n++) {
       const picks = pickRacers([], ALL, r);
-      const { state } = run(startRace(picks, makeCourse(r), 0, r), r);
+      const { state } = run(startRace(picks, makeCourse(r, VENUE_ORDER[n % VENUE_ORDER.length]), 0, r), r);
       for (const p of picks) entries.set(traitsOf(p).style, (entries.get(traitsOf(p).style) ?? 0) + 1);
       const w = traitsOf(picks[state.order[0]!]!).style;
       wins.set(w, (wins.get(w) ?? 0) + 1);
@@ -175,7 +211,7 @@ describe('race', () => {
 
   it('explains the win with a terrain the winner was better at', () => {
     const r = rng(4);
-    const c = { segments: [{ terrain: 'path' as const, from: 0, to: 2 }, { terrain: 'water' as const, from: 2, to: 18 }, { terrain: 'path' as const, from: 18, to: 20 }], length: 20 };
+    const c = { venue: 'meadow' as const, segments: [{ terrain: 'path' as const, from: 0, to: 2 }, { terrain: 'water' as const, from: 2, to: 18 }, { terrain: 'path' as const, from: 18, to: 20 }], length: 20 };
     const s = startRace([{ kind: 'species', id: 'gengorou' }, ...field.slice(0, 1), ...field.slice(2)], c, 0, r);
     const { state } = run(s, r);
     expect(state.order[0]).toBe(0);

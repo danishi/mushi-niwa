@@ -1,25 +1,35 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, type ComponentType } from 'react';
 import * as THREE from 'three';
 import { audio } from '../../audio/audio';
 import { newAnim, type CreatureAnim } from '../../creatures/anim';
 import { LiteContext, SoloContext } from '../../creatures/parts';
 import { MODELS } from '../../creatures/registry';
 import { VISITOR_MODELS } from '../../creatures/visitors';
-import { HAPPENINGS, type Terrain } from '../../data/race';
+import { HAPPENINGS, VENUE_ORDER, type Terrain } from '../../data/race';
 import { SPECIES } from '../../data/species';
 import { VISITORS, type VisitorId } from '../../data/visitors';
-import { groundAt, READY_SECONDS, refKey, standings, terrainAt, traitsOf, type Course, type RacerRef, type RaceState } from '../../sim/race';
+import { groundAt, READY_SECONDS, refKey, segmentAt, standings, traitsOf, type Course, type RacerRef, type RaceState } from '../../sim/race';
+import { skyLook } from '../../state/env';
 import { raceFx, useRace, type RaceFx } from '../../state/race';
 import { fitFactor, type CameraShot } from '../../three/CameraRig';
-import { Scatter, bladeGeometry, leafGeometry, rng } from '../../three/Diorama';
+import { rng } from '../../three/Diorama';
 import { Fit } from '../../three/Fit';
 import { emitParticles } from '../../three/Particles';
 import { useTier } from '../../three/QualityManager';
 import { GEO, mat } from '../../three/materials';
-import { barkNormal, barkTexture, grainBump, grassTexture, leafTexture, sandTexture } from '../../three/textures';
+import { barkNormal, barkTexture, grainBump } from '../../three/textures';
 import { speak } from '../../text/speech';
+import { GROUND_HALF, GROUND_PAD, paintCourse, STREAM_HALF, TRACK_HALF } from './ground';
 import { LANE_COLORS, racerKana } from './racers';
+import { PROP_TERRAINS, Stream, STREAM_WATER, TerrainProps, VENUE_LOOK, VenueScenery, WarmContext } from './scenery';
+
+/** 用意の ための 水の 形（1 画素） */
+const WARM_PUDDLE = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+})();
 
 /**
  * むしレース（ユーザー要望）：にわの 原っぱに まっすぐの コース。4 つの レーンを 4 ひきが 走る。
@@ -33,7 +43,6 @@ export const raceShot = (): CameraShot => ({ position: [-6.6, 1.5, 3.6], target:
 
 /** レーンの 奥行き（0 が いちばん 奥） */
 export const LANE_Z = [-1.05, -0.35, 0.35, 1.05] as const;
-const TRACK_HALF = 1.45;
 /** 虫の 大きさ（ワールド単位の 体長） */
 const RACER_LEN: [number, number] = [0.42, 0.62];
 
@@ -86,176 +95,6 @@ function bannerTexture(text: string, checker: boolean): THREE.CanvasTexture {
   return t;
 }
 
-/** つちの みちの 色（ふつうの 土より 明るい、ふみかためた 道） */
-function dirtTexture(): THREE.CanvasTexture {
-  const hit = banners.get('dirt');
-  if (hit) return hit;
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  const r = rng(91);
-  g.fillStyle = '#b89870';
-  g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1400; i++) {
-    const k = r();
-    g.fillStyle = k < 0.5 ? `rgba(120, 92, 62, ${0.15 + r() * 0.25})` : `rgba(222, 200, 164, ${0.15 + r() * 0.3})`;
-    g.beginPath();
-    g.ellipse(r() * 256, r() * 256, 0.8 + r() * 3, 0.6 + r() * 2, r() * 3, 0, Math.PI * 2);
-    g.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  banners.set('dirt', t);
-  return t;
-}
-
-/** 大きな 平面（UV を 大きさに あわせて のばし、もようの こまかさを そろえる） */
-function usePlane(w: number, d: number, tile: number): THREE.PlaneGeometry {
-  const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(w, d);
-    g.rotateX(-Math.PI / 2);
-    const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / tile), uv.getY(i) * (d / tile));
-    return g;
-  }, [w, d, tile]);
-  useEffect(() => () => geo.dispose(), [geo]);
-  return geo;
-}
-
-/* ───────────── コース ───────────── */
-
-const GRASS = ['#5f8f2f', '#6e9c36', '#7aa83e', '#557f29', '#8bb04a'];
-const PEBBLES = ['#b9b0a4', '#a39a8e', '#cfc6ba', '#8e857a'];
-const PETALS = ['#ff8fab', '#ffd166', '#fffaf0', '#c77dff', '#ff7b54'];
-
-function GrassPatch({ seed }: { seed: number }) {
-  const tier = useTier();
-  const grassMat = useMemo(() => mat('#ffffff', { roughness: 0.7, side: THREE.DoubleSide }), []);
-  const ground = useMemo(() => mat('#86a85a', { map: grassTexture(), roughness: 0.95 }), []);
-  const count = tier === 'high' ? 420 : tier === 'mid' ? 260 : 140;
-  const plane = usePlane(4, TRACK_HALF * 2, 2);
-  return (
-    <group>
-      <mesh geometry={plane} material={ground} position={[0, 0.008, 0]} receiveShadow />
-      <Scatter key={count} count={count} radius={1} rect={[3.9, TRACK_HALF * 2]} seed={seed} geometry={bladeGeometry()} material={grassMat} colors={GRASS} scale={[0.22, 0.42]} tilt={0.55} />
-    </group>
-  );
-}
-
-function WaterPatch() {
-  const rim = useMemo(() => mat('#6e5a42', { roughness: 0.6, bumpMap: grainBump(74, 48), bumpScale: 2 }), []);
-  const water = useMemo(() => mat('#4f9fd0', { opacity: 0.72, roughness: 0.06, metalness: 0.1, envMapIntensity: 1.4 }), []);
-  const pad = useMemo(() => mat('#ffffff', { map: leafTexture('#4f8f3a'), roughness: 0.5, side: THREE.DoubleSide }), []);
-  const rimPlane = usePlane(4.3, TRACK_HALF * 2 + 0.3, 1);
-  const waterPlane = usePlane(3.9, TRACK_HALF * 2 - 0.05, 1);
-  return (
-    <group>
-      <mesh geometry={rimPlane} material={rim} position={[0, 0.008, 0]} receiveShadow />
-      <mesh geometry={waterPlane} material={water} position={[0, 0.035, 0]} />
-      {/* はすの はっぱ（レーンの あいだに うかぶ） */}
-      {[
-        [-1.3, -0.7],
-        [0.2, 0],
-        [1.1, 0.7],
-        [-0.5, 0.7],
-        [1.5, -0.7],
-        [-1.6, 0],
-      ].map(([x, z], k) => (
-        <mesh key={k} geometry={leafGeometry()} material={pad} position={[x!, 0.04, z!]} rotation={[0, k * 1.7, 0]} scale={0.28} />
-      ))}
-    </group>
-  );
-}
-
-function SandPatch() {
-  const sand = useMemo(() => mat('#ffffff', { map: sandTexture(), roughness: 0.95, bumpMap: grainBump(42, 64), bumpScale: 1.5 }), []);
-  const stone = useMemo(() => mat('#ffffff', { roughness: 0.9 }), []);
-  const plane = usePlane(4, TRACK_HALF * 2, 1.5);
-  return (
-    <group>
-      <mesh geometry={plane} material={sand} position={[0, 0.008, 0]} receiveShadow />
-      <Scatter count={26} radius={1} rect={[3.8, TRACK_HALF * 2]} seed={44} y={0.01} geometry={GEO.sphereLo()} material={stone} colors={PEBBLES} scale={[0.03, 0.07]} stretchY={0.5} />
-    </group>
-  );
-}
-
-/** のぼりざか：山なりの 形を 横に のばした おか（横から 見ても 中が 見えない） */
-function HillPatch() {
-  const geo = useMemo(() => {
-    const s = new THREE.Shape();
-    const n = 28;
-    s.moveTo(-2, -0.02);
-    for (let k = 0; k <= n; k++) s.lineTo(-2 + (4 * k) / n, Math.sin((Math.PI * k) / n) * 0.55 + 0.004);
-    s.lineTo(2, -0.02);
-    s.closePath();
-    const g = new THREE.ExtrudeGeometry(s, { depth: TRACK_HALF * 2 + 0.2, bevelEnabled: false, curveSegments: 1 });
-    g.translate(0, 0, -TRACK_HALF - 0.1);
-    // UV を ワールドの 大きさに あわせる
-    const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 2, uv.getY(i) / 2);
-    g.computeVertexNormals();
-    return g;
-  }, []);
-  useEffect(() => () => geo.dispose(), [geo]);
-  const ground = useMemo(() => mat('#9bb06a', { map: grassTexture(), roughness: 0.95 }), []);
-  return <mesh geometry={geo} material={ground} castShadow receiveShadow />;
-}
-
-function FlowerPatch() {
-  const stems = useRef<THREE.InstancedMesh>(null);
-  const heads = useRef<THREE.InstancedMesh>(null);
-  const centers = useRef<THREE.InstancedMesh>(null);
-  const stemMat = useMemo(() => mat('#5a8f34', { roughness: 0.7 }), []);
-  const headMat = useMemo(() => mat('#ffffff', { roughness: 0.6 }), []);
-  const centerMat = useMemo(() => mat('#f2b705', { roughness: 0.7 }), []);
-  const ground = useMemo(() => mat('#7fa456', { map: grassTexture(), roughness: 0.95 }), []);
-  const plane = usePlane(4, TRACK_HALF * 2, 2);
-  // レーンの さかいめに ならべる（虫の 通り道を ふさがない）
-  const spots = useMemo(() => {
-    const r = rng(17);
-    const out: Array<[number, number, number]> = [];
-    for (const z of [-1.4, -0.7, 0, 0.7, 1.4]) for (let k = 0; k < 7; k++) out.push([-1.8 + k * 0.6 + (r() - 0.5) * 0.3, z + (r() - 0.5) * 0.12, 0.32 + r() * 0.2]);
-    return out;
-  }, []);
-  useLayoutEffect(() => {
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const p = new THREE.Vector3();
-    const sc = new THREE.Vector3();
-    const c = new THREE.Color();
-    const r = rng(23);
-    spots.forEach(([x, z, h], i) => {
-      stems.current?.setMatrixAt(i, m.compose(p.set(x, h / 2, z), q.identity(), sc.set(0.012, h, 0.012)));
-      heads.current?.setMatrixAt(i, m.compose(p.set(x, h, z), q.identity(), sc.set(0.075, 0.03, 0.075)));
-      heads.current?.setColorAt(i, c.set(PETALS[Math.floor(r() * PETALS.length)]!));
-      centers.current?.setMatrixAt(i, m.compose(p.set(x, h + 0.02, z), q.identity(), sc.set(0.028, 0.018, 0.028)));
-    });
-    for (const im of [stems.current, heads.current, centers.current]) {
-      if (!im) continue;
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    }
-  }, [spots]);
-  return (
-    <group>
-      <mesh geometry={plane} material={ground} position={[0, 0.008, 0]} receiveShadow />
-      <instancedMesh ref={stems} args={[GEO.cylinder(), stemMat, spots.length]} />
-      <instancedMesh ref={heads} args={[GEO.sphereLo(), headMat, spots.length]} castShadow />
-      <instancedMesh ref={centers} args={[GEO.sphereLo(), centerMat, spots.length]} />
-    </group>
-  );
-}
-
-const PATCH: Partial<Record<Terrain, (p: { seed: number }) => ReactNode>> = {
-  grass: GrassPatch,
-  water: WaterPatch,
-  sand: SandPatch,
-  hill: HillPatch,
-  flowers: FlowerPatch,
-};
-
 /** スタート・ゴールの 門（幕は 両面に はって、どちらから 見ても 字が 読める） */
 function Gate({ x, text, checker }: { x: number; text: string; checker: boolean }) {
   const pole = useMemo(() => mat('#ffffff', { map: barkTexture(), normalMap: barkNormal(), roughness: 0.9 }), []);
@@ -280,40 +119,6 @@ function Gate({ x, text, checker }: { x: number; text: string; checker: boolean 
   );
 }
 
-/** レーンの さかいめの 小石（水の 上には おかない） */
-function LaneStones({ course }: { course: Course }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const stone = useMemo(() => mat('#ffffff', { roughness: 0.85 }), []);
-  const spots = useMemo(() => {
-    const out: Array<[number, number]> = [];
-    const x0 = startX(course);
-    for (let d = 0.2; d < course.length; d += 0.5) {
-      const t = terrainAt(course, d);
-      if (t === 'water' || t === 'hill') continue;
-      for (const z of [-0.7, 0, 0.7, -TRACK_HALF, TRACK_HALF]) out.push([x0 + d, z]);
-    }
-    return out;
-  }, [course]);
-  useLayoutEffect(() => {
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const p = new THREE.Vector3();
-    const sc = new THREE.Vector3();
-    const c = new THREE.Color();
-    const r = rng(5);
-    spots.forEach(([x, z], i) => {
-      const k = 0.035 + r() * 0.03;
-      ref.current?.setMatrixAt(i, m.compose(p.set(x + (r() - 0.5) * 0.1, 0.015, z), q.setFromAxisAngle(p.clone().set(0, 1, 0), r() * 3), sc.set(k * 1.3, k * 0.6, k)));
-      ref.current?.setColorAt(i, c.set(z === 0 || Math.abs(z) === 0.7 ? '#efe6d6' : PEBBLES[Math.floor(r() * PEBBLES.length)]!));
-    });
-    if (ref.current) {
-      ref.current.instanceMatrix.needsUpdate = true;
-      if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
-    }
-  }, [spots]);
-  return <instancedMesh ref={ref} args={[GEO.sphereLo(), stone, spots.length]} receiveShadow />;
-}
-
 /** スタートの 色つきの ふみいた（カードの 色と そろえる） */
 function StartPads({ x }: { x: number }) {
   return (
@@ -325,50 +130,91 @@ function StartPads({ x }: { x: number }) {
   );
 }
 
+/** まわりの 地面（小川の ところは あける） */
+function FieldPiece({ from, to, back, tile, material }: { from: number; to: number; back: number; tile: number; material: THREE.Material }) {
+  const depth = FIELD_FRONT - back;
+  const geo = useMemo(() => {
+    const w = to - from;
+    const g = new THREE.PlaneGeometry(w, depth);
+    g.rotateX(-Math.PI / 2);
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    // もようの 位置を ワールドで そろえる（きれめで もようが ずれない）
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (from + uv.getX(i) * w) / tile, (uv.getY(i) * depth) / tile);
+    return g;
+  }, [from, to, depth, tile]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return <mesh geometry={geo} material={material} position={[(from + to) / 2, 0, (FIELD_FRONT + back) / 2]} receiveShadow />;
+}
+
+const FIELD_FRONT = 11;
+
+const WARM_AT: [number, number, number] = [0, -40, 0];
+
 function CourseImpl({ course }: { course: Course }) {
   const tier = useTier();
   const x0 = startX(course);
   const L = course.length;
-  const W = L + 34;
-  const grassMat = useMemo(() => mat('#ffffff', { roughness: 0.7, side: THREE.DoubleSide }), []);
-  const ground = useMemo(() => mat('#ffffff', { map: grassTexture(), roughness: 0.95, bumpMap: grainBump(70, 96), bumpScale: 2 }), []);
-  const dirt = useMemo(() => mat('#ffffff', { map: dirtTexture(), roughness: 1, bumpMap: grainBump(73, 64), bumpScale: 1.5 }), []);
-  const field = usePlane(W, 26, 24);
-  const track = usePlane(L + 2.4, TRACK_HALF * 2, 2);
-  const back = tier === 'high' ? 1800 : tier === 'mid' ? 1000 : 500;
-  const front = tier === 'high' ? 600 : tier === 'mid' ? 360 : 180;
+  const W = L + 40;
+  // 「もういちど」の たびに 描くので 画素は ひかえめ（細かさは 法線と 小物で 出す）
+  const ppu = tier === 'high' ? 48 : tier === 'mid' ? 36 : 28;
+  const tex = useMemo(() => paintCourse(course, ppu), [course, ppu]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  const groundMat = useMemo(
+    () => new THREE.MeshStandardMaterial({ map: tex.map, alphaMap: tex.alpha, alphaTest: 0.5, normalMap: tex.normal, normalScale: new THREE.Vector2(1, 1), roughnessMap: tex.rough, roughness: 1 }),
+    [tex],
+  );
+  useEffect(() => () => groundMat.dispose(), [groundMat]);
+  const track = useMemo(() => {
+    const g = new THREE.PlaneGeometry(L + GROUND_PAD * 2, GROUND_HALF * 2);
+    g.rotateX(-Math.PI / 2);
+    return g;
+  }, [L]);
+  useEffect(() => () => track.dispose(), [track]);
+  const look = VENUE_LOOK[course.venue];
+  const field = useMemo(() => look.field(), [look]);
+  const streams = useMemo(() => course.segments.filter((s) => s.terrain === 'log').map((s) => x0 + (s.from + s.to) / 2), [course, x0]);
+  const pieces = useMemo(() => {
+    const out: Array<[number, number]> = [];
+    let at = x0 + L / 2 - W / 2;
+    for (const sx of streams) {
+      out.push([at, sx - STREAM_HALF]);
+      at = sx + STREAM_HALF;
+    }
+    out.push([at, x0 + L / 2 + W / 2]);
+    return out;
+  }, [streams, x0, L, W]);
+  const absent = PROP_TERRAINS.filter((t) => !course.segments.some((s) => s.terrain === t));
   return (
     <group>
-      <mesh geometry={field} material={ground} position={[0, 0, -2]} receiveShadow />
-      <mesh geometry={track} material={dirt} position={[0, 0.004, 0]} receiveShadow />
-      {/* まわりの 草（奥は 高く、手前は 低く。手前の 草で 虫が かくれない） */}
-      <group position={[0, 0, -4.8]}>
-        <Scatter key={`b${back}`} count={back} radius={1} rect={[W - 4, 5.4]} seed={7} geometry={bladeGeometry()} material={grassMat} colors={GRASS} scale={[0.4, 0.85]} tilt={0.5} />
-      </group>
-      <group position={[0, 0, 3.2]}>
-        <Scatter key={`f${front}`} count={front} radius={1} rect={[W - 4, 2.6]} seed={8} geometry={bladeGeometry()} material={grassMat} colors={GRASS} scale={[0.18, 0.36]} tilt={0.5} />
-      </group>
-      {course.segments.map((s, k) => {
-        const P = PATCH[s.terrain];
-        return P ? (
-          <group key={`${k}-${s.terrain}`} position={[x0 + (s.from + s.to) / 2, 0, 0]}>
-            <P seed={31 + k} />
-          </group>
-        ) : null;
-      })}
-      {/* この コースに ない 地形も 地面の ずっと 下に おいて おく（画面の 用意で シェーダを 作り、
-          「もういちど」で コースが かわった 瞬間に 固まらない） */}
-      {(Object.keys(PATCH) as Terrain[])
-        .filter((t) => !course.segments.some((s) => s.terrain === t))
-        .map((t) => {
-          const P = PATCH[t]!;
-          return (
-            <group key={`warm-${t}`} position={[0, -40, 0]} scale={0.01}>
-              <P seed={1} />
+      {pieces.map(([a, b]) => (
+        <FieldPiece key={`${a}:${b}`} from={a} to={b} back={look.back} tile={look.tile} material={field} />
+      ))}
+      <mesh geometry={track} material={groundMat} position={[x0 + L / 2, 0.006, 0]} receiveShadow />
+      {course.segments.map((s, k) => (
+        <group key={`${k}-${s.terrain}`} position={[x0 + (s.from + s.to) / 2, 0, 0]}>
+          <TerrainProps terrain={s.terrain} seed={31 + k * 13} puddle={tex.puddles.get(k)} />
+        </group>
+      ))}
+      {streams.map((x) => (
+        <Stream key={x} x={x} depth={FIELD_FRONT - look.back} z0={(FIELD_FRONT + look.back) / 2} />
+      ))}
+      <VenueScenery venue={course.venue} course={course} x0={x0} streams={streams} />
+      {/* この コースに ない 地形・会場も 地面の ずっと 下に 1 こずつ 置いて おく（画面の 用意で シェーダを 作り、
+          「もういちど」で コースや 会場が かわった 瞬間に 固まらない） */}
+      <WarmContext.Provider value={true}>
+        <group position={WARM_AT} scale={0.01}>
+          {absent.map((t) => (
+            <TerrainProps key={t} terrain={t} seed={1} puddle={t === 'water' ? WARM_PUDDLE : undefined} />
+          ))}
+          {streams.length ? null : <Stream x={0} depth={4} z0={0} />}
+          {VENUE_ORDER.filter((v) => v !== course.venue).map((v) => (
+            <group key={v}>
+              <VenueScenery venue={v} course={course} x0={x0} streams={[]} />
+              <mesh geometry={GEO.box()} material={VENUE_LOOK[v].field()} />
             </group>
-          );
-        })}
-      <LaneStones course={course} />
+          ))}
+        </group>
+      </WarmContext.Provider>
       <StartPads x={x0} />
       <Gate x={x0} text="スタート" checker={false} />
       <Gate x={x0 + L} text="ゴール" checker />
@@ -403,7 +249,7 @@ function Racer({ racer, i }: { racer: RacerRef; i: number }) {
   const pin = useRef<THREE.Group>(null);
   const anim = useRef<CreatureAnim>(newAnim());
   const traits = useMemo(() => traitsOf(racer), [racer]);
-  const local = useRef({ hop: 0, terrain: 'path' as Terrain, y: 0, wasSipping: false });
+  const local = useRef({ hop: 0, terrain: 'path' as Terrain, y: 0, wasSipping: false, inStream: false });
   const pinMat = useMemo(() => mat(LANE_COLORS[i]!, { roughness: 0.4, emissive: LANE_COLORS[i], emissiveIntensity: 0.25 }), [i]);
   const ringMat = useMemo(() => mat('#ffd166', { roughness: 0.3, metalness: 0.4, emissive: '#ffb300', emissiveIntensity: 0.4 }), []);
   const ring = useRef<THREE.Mesh>(null);
@@ -422,7 +268,9 @@ function Racer({ racer, i }: { racer: RacerRef; i: number }) {
     const d = r?.d ?? 0;
     const v = r?.v ?? 0;
     const ground = groundAt(c, Math.min(d, c.length));
-    const terrain = terrainAt(c, Math.min(d, c.length - 0.01));
+    const seg = segmentAt(c, Math.min(d, c.length - 0.01));
+    const terrain = seg.terrain;
+    const inStream = terrain === 'log' && Math.abs(d - (seg.from + seg.to) / 2) < STREAM_HALF - 0.1;
     const h = s?.active;
     const frozen = h?.kind === 'bird' && traits.style !== 'slow' && !r?.finishedAt;
     const winner = !!s?.done && s.order[0] === i;
@@ -439,12 +287,24 @@ function Racer({ racer, i }: { racer: RacerRef; i: number }) {
           audio.play('splash');
         }
       } else if (terrain === 'sand' && traits.style === 'walk') emitParticles('dust', at, 5);
+      else if (terrain === 'mud' && traits.style !== 'fly') emitParticles('dust', at, 6);
+      else if (terrain === 'leaves' && traits.style !== 'fly') emitParticles('leaf', at, 5);
+    }
+    // 小川に とびこむ・おちばを ける
+    if (inStream !== l.inStream && s && s.ready <= 0) {
+      l.inStream = inStream;
+      if (inStream && traits.style === 'swim') {
+        emitParticles('mist', [x, STREAM_WATER + 0.05, LANE_Z[i]!], 10);
+        audio.play('splash');
+      }
     }
     if (r && r.sipping > 0 && !l.wasSipping) emitParticles('pollen', [x, 0.55, LANE_Z[i]!], 10);
     l.wasSipping = !!r && r.sipping > 0;
     // 高さ：とぶ子は 浮く、はねる子は 山なりに、およぐ子は 水に しずむ
     let y = ground;
     const moving = v > 0.05 && !frozen;
+    if (terrain === 'leaves' && moving && traits.style !== 'fly' && Math.random() < dt * 1.5) emitParticles('leaf', [x, ground + 0.05, LANE_Z[i]!], 1);
+
     a.walk = 0;
     a.jump = 0;
     a.flap = 0;
@@ -466,6 +326,11 @@ function Racer({ racer, i }: { racer: RacerRef; i: number }) {
       a.jump = k > 0.15 ? 1 : 0;
     } else {
       if (traits.style === 'swim' && terrain === 'water') y = ground - 0.015;
+      // まるたばしの 下の 小川は およぐ（丸太の 上を 歩かない）
+      if (traits.style === 'swim' && inStream) y = STREAM_WATER - 0.015;
+      // どろんこは すこし しずみ、いしころは でこぼこで ゆれる
+      if (terrain === 'mud' && traits.style === 'walk') y = ground - 0.012;
+      if (terrain === 'rocks' && moving && traits.style !== 'hop') y = ground + Math.abs(Math.sin(a.gait * 0.35 + i)) * 0.025;
       a.walk = moving ? Math.min(1, 0.4 + v) : 0;
     }
     a.gait += dt * v * (traits.style === 'slow' ? 22 : 30);
@@ -479,7 +344,8 @@ function Racer({ racer, i }: { racer: RacerRef; i: number }) {
     } else a.rear = THREE.MathUtils.damp(a.rear, 0, 4, dt);
     a.bounce = THREE.MathUtils.damp(a.bounce, 0, 6, dt);
     l.y = THREE.MathUtils.damp(l.y, y, traits.style === 'hop' ? 30 : 8, dt);
-    g.position.set(x, l.y, LANE_Z[i]! + gust * 0.15);
+    // 小川を およぐ 子は 丸太の 下に かくれない よう、丸太の 手前を およぐ
+    g.position.set(x, l.y, LANE_Z[i]! + gust * 0.15 + (traits.style === 'swim' && inStream ? 0.17 : 0));
     // 坂では からだを かたむける
     const slope = (groundAt(c, Math.min(c.length, d + 0.08)) - groundAt(c, Math.max(0, d - 0.08))) / 0.16;
     g.rotation.set(gust * 0.6, 0, Math.atan(slope) * (traits.style === 'fly' ? 0.3 : 1));
@@ -782,7 +648,8 @@ function Director() {
     stage.cheer = Math.max(0, stage.cheer - dt);
     const sun = sunOf();
     if (sun) {
-      sun.position.set(tgt.current.x + 4, 9, 6);
+      const o = VENUE_LOOK[c.venue].sun;
+      sun.position.set(tgt.current.x + o[0], o[1], o[2]);
       sun.target.position.set(tgt.current.x, 0, 0);
       sun.target.updateMatrixWorld();
     }
@@ -883,6 +750,17 @@ export function RaceScene() {
     stage.since = 0;
   }, []);
   const racing = field ? field.map(refKey).join('|') : '';
+  // 会場の 空と 光（画面を はなれたら ふだんに もどす）
+  const venue = course?.venue;
+  useEffect(() => {
+    skyLook.look = venue ? VENUE_LOOK[venue].sky : null;
+  }, [venue]);
+  useEffect(
+    () => () => {
+      skyLook.look = null;
+    },
+    [],
+  );
   return (
     <group>
       <Director />

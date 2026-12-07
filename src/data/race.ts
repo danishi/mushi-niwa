@@ -13,7 +13,10 @@ import type { VisitorId } from './visitors';
 export type RaceStyle = 'fly' | 'hop' | 'walk' | 'swim' | 'slow';
 
 /** コースの 地形 */
-export type Terrain = 'path' | 'grass' | 'water' | 'sand' | 'hill' | 'flowers';
+export type Terrain = 'path' | 'grass' | 'water' | 'sand' | 'hill' | 'flowers' | 'leaves' | 'mud' | 'rocks' | 'log';
+
+/** レースの 会場（ユーザー判断で 5 か所。会場ごとに 景色・光・出やすい 地形が かわる） */
+export type Venue = 'meadow' | 'sunset' | 'forest' | 'river' | 'farm';
 
 /** レースの とちゅうで おきる できごと */
 export type Happening = 'wind' | 'rain' | 'bird' | 'acorn';
@@ -106,7 +109,7 @@ export const VISITOR_RACE: Record<VisitorId, RacerTraits | null> = {
   oomukade: { style: 'walk', pace: 1.04 },
   konohamushi: { style: 'slow' },
   // カエルは およぐのも じょうず。雨の 日は げんき
-  amagaeru: { style: 'hop', rain: true, good: ['water'] },
+  amagaeru: { style: 'hop', rain: true, good: ['water', 'mud'] },
   katatsumuri: { style: 'slow', rain: true },
 };
 
@@ -121,6 +124,15 @@ export const TERRAIN_SPEED: Record<Terrain, Record<RaceStyle, number>> = {
   sand: { fly: 1.0, hop: 0.9, walk: 1.3, swim: 0.85, slow: 0.8 },
   hill: { fly: 1.1, hop: 0.97, walk: 1.0, swim: 0.85, slow: 1.2 },
   flowers: { fly: 1.05, hop: 1.0, walk: 1.0, swim: 0.85, slow: 1.0 },
+  // おちば：落ち葉の 下で くらす ダンゴムシ・ヤスデ・ミミズは すいすい。はねる 子は 葉が ずれて ふんばれない
+  leaves: { fly: 1.0, hop: 0.85, walk: 1.05, swim: 0.8, slow: 1.3 },
+  // どろんこ：ぬれた 土は ねんえきで すべる 子が とくい。あしの ある 子は ぬかるんで おそい。ゲンゴロウは ぬれて いれば まあまあ
+  mud: { fly: 1.0, hop: 0.85, walk: 0.8, swim: 1.1, slow: 1.3 },
+  // いしころ：石から 石へ はねて いける。はう 子は でこぼこを のりこえて たいへん
+  rocks: { fly: 1.0, hop: 1.3, walk: 0.95, swim: 0.8, slow: 0.8 },
+  // まるたばし：小川に かかった 丸太。あるく 子は わたれる、はねる 子は ほそくて こわごわ、とぶ 子は 小川の 上を こえる、
+  // およぐ 子は 下の 小川を およぐ
+  log: { fly: 1.1, hop: 0.85, walk: 1.25, swim: 1.6, slow: 0.95 },
 };
 
 /** とくいな 地形と みなす はやさ（予想の ヒントに 出す） */
@@ -133,7 +145,28 @@ export const TERRAIN: Record<Terrain, { label: string }> = {
   sand: { label: 'すなの みち' },
   hill: { label: 'のぼりざか' },
   flowers: { label: 'はなばたけ' },
+  leaves: { label: 'おちば' },
+  mud: { label: 'どろんこ' },
+  rocks: { label: 'いしころ' },
+  log: { label: 'まるたばし' },
 };
+
+export interface VenueDef {
+  label: string;
+  /** この 会場で 出る 地形（ここから 4 つ。会場らしい ものを ならべる） */
+  terrains: Terrain[];
+}
+
+/** 会場。景色・光は 3D（`RaceScene`）、地形の 出かたは ここ */
+export const VENUES: Record<Venue, VenueDef> = {
+  meadow: { label: 'はらっぱ', terrains: ['grass', 'water', 'sand', 'hill', 'flowers', 'rocks'] },
+  sunset: { label: 'ゆうやけの はらっぱ', terrains: ['grass', 'water', 'hill', 'flowers', 'sand', 'mud'] },
+  forest: { label: 'もりの こみち', terrains: ['leaves', 'mud', 'log', 'hill', 'grass', 'rocks'] },
+  river: { label: 'かわら', terrains: ['rocks', 'water', 'sand', 'log', 'grass', 'mud'] },
+  farm: { label: 'はたけ', terrains: ['mud', 'grass', 'flowers', 'sand', 'hill', 'leaves'] },
+};
+
+export const VENUE_ORDER: Venue[] = ['meadow', 'forest', 'river', 'farm', 'sunset'];
 
 /** 地形に 入った ときの ひとこと（とくい・にがて）。ない 組みあわせは だまって 走る */
 export const TERRAIN_LINE: Partial<Record<Terrain, Partial<Record<RaceStyle, string>>>> = {
@@ -156,11 +189,30 @@ export const TERRAIN_LINE: Partial<Record<Terrain, Partial<Record<RaceStyle, str
     slow: 'さかみちも くっついて ぐんぐん のぼる',
     fly: 'さかの うえを ひとっとび！',
   },
+  leaves: {
+    slow: 'おちばの なかは おうちみたい！ すいすい',
+    hop: 'おちばが ずれて ふんばれない…',
+  },
+  mud: {
+    slow: 'ぬるぬる どろんこ、すべって すいすい！',
+    walk: 'どろんこで あしが ぬかるむ…',
+    hop: 'どろんこで ぴょんと とべない…',
+  },
+  rocks: {
+    hop: 'いしから いしへ ぴょん ぴょん！',
+    slow: 'でこぼこ いしころ、よいしょ よいしょ',
+  },
+  log: {
+    walk: 'まるたの はしを すたすた わたる！',
+    swim: 'はしの したの おがわを すいすい！',
+    hop: 'ほそい まるた… こわごわ わたるよ',
+  },
 };
 
 /** その 子の とくいな 地形の ひとこと（カエルの みず など、動きかたと ちがう とくい） */
 export const GOOD_LINE: Partial<Record<Terrain, string>> = {
   water: 'みずたまりを すいすい およぐよ',
+  mud: 'どろんこ だいすき！ ぴょこぴょこ すすむ',
 };
 
 export interface HappeningDef {
