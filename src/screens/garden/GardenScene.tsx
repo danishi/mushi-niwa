@@ -19,6 +19,9 @@ import { NestAnt } from '../../creatures/kurooari';
 import { SPECIES } from '../../data/species';
 import { useRace } from '../../state/race';
 import { racePools } from '../race/racers';
+import { Dangomushi } from '../../creatures/soil';
+import { useMaze } from '../../state/maze';
+import { TippedPot } from '../maze/pot';
 import { GardenVisitors } from './Visitors';
 
 const SCALE = 0.34;
@@ -40,16 +43,17 @@ export function slotPosition(slot: number): [number, number, number] {
  * - とても 横長（スマホ 横向き）: 下が せまいので 棚の 左右の あいた 所に
  * 4 つめは アリの すの 土の 山（縦長では まん中の すこし 右の 手前、横長では ボタンの 右）。
  * 5 つめは むしレースの ゴールの 旗（縦長では 本の 手前の 左下、横長では まん中の 奥、スマホ 横向きでは 本の 右の 手前。まん中下の ボタンとは かさならない）。
+ * 6 つめは ダンゴムシ コロコロめいろの たおれた 植木鉢（縦長では 旗と 左右 対の 右下、横長では 立てふだと 旗の 間の 手前、スマホ 横向きでは アリの 山の 左の 手前）。
  */
 function portalLayout(aspect: number, width: number): { scale: number; at: [number, number, number][] } {
   if (aspect < 1) {
-    return { scale: 1.3, at: [[-0.34 * width, 0, 4.4], [-0.12 * width, 0, 4.4], [0.31 * width, 0, 4.4], [0.07 * width, 0, 4.7], [-0.21 * width, 0, 6.7]] };
+    return { scale: 1.3, at: [[-0.34 * width, 0, 4.4], [-0.12 * width, 0, 4.4], [0.31 * width, 0, 4.4], [0.07 * width, 0, 4.7], [-0.21 * width, 0, 6.7], [0.24 * width, 0, 6.6]] };
   }
   if (aspect > 1.7) {
     const side = width / 2;
-    return { scale: 1.05, at: [[-side - 0.35, 0, 1.7], [-side - 0.7, 0, 0.4], [side + 0.5, 0, 1.2], [side - 0.3, 0, 2.15], [-side + 0.75, 0, 2.6]] };
+    return { scale: 1.05, at: [[-side - 0.35, 0, 1.7], [-side - 0.7, 0, 0.4], [side + 0.5, 0, 1.2], [side - 0.3, 0, 2.15], [-side + 0.75, 0, 2.6], [side - 1.1, 0, 2.4]] };
   }
-  return { scale: 1, at: [[-0.34 * width, 0, 2.9], [-0.19 * width, 0, 2.9], [0.33 * width, 0, 2.7], [0.17 * width, 0, 2.2], [0, 0, 1.9]] };
+  return { scale: 1, at: [[-0.34 * width, 0, 2.9], [-0.19 * width, 0, 2.9], [0.33 * width, 0, 2.7], [0.17 * width, 0, 2.2], [0, 0, 1.9], [-0.11 * width, 0, 2.1]] };
 }
 
 export const gardenShot = (): CameraShot => ({
@@ -206,6 +210,30 @@ function GoalFlagModel() {
   );
 }
 
+/** ダンゴムシ コロコロめいろの 入口：たおれた 植木鉢から ダンゴムシが かおを 出す（ときどき まるまる） */
+function PotPortalModel() {
+  const anim = useRef(newAnim());
+  const bug = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    const a = anim.current;
+    a.t += dt;
+    // 5 秒に 1 回 くるんと まるまって、また ひらく
+    const ph = a.t % 5;
+    a.spray = ph < 3.6 ? 0 : ph < 4.1 ? (ph - 3.6) / 0.5 : ph < 4.5 ? 1 : 1 - (ph - 4.5) / 0.5;
+    a.walk = ph < 1.2 ? 0.6 : 0;
+    a.gait += dt * 4 * a.walk;
+    if (bug.current) bug.current.position.z = 0.1 + Math.min(1, ph / 1.2) * 0.08;
+  });
+  return (
+    <group rotation={[0, -0.5, 0]}>
+      <TippedPot dir={[0, 1]} size={0.42} length={1.4} />
+      <group ref={bug} position={[0, 0, 0.12]} scale={1.3}>
+        <Dangomushi anim={anim} />
+      </group>
+    </group>
+  );
+}
+
 /** アリの すの 入口：土の 山と 穴、まわりを 歩く クロオオアリ */
 function AntHillModel() {
   const soil = useMemo(() => mat('#8a6a50', { roughness: 1, bumpMap: grainBump(31, 48), bumpScale: 3 }), []);
@@ -311,6 +339,20 @@ export function GardenScene() {
         >
           <group scale={0.9 * pl.scale}>
             <GoalFlagModel />
+          </group>
+        </Portal>
+        <Portal
+          position={at(5)}
+          onTap={() => {
+            // めいろを 先に 用意して おく（めいろの 画面を 用意する ときに 盤の シェーダも いっしょに 用意する）
+            useMaze.getState().setup();
+            go('maze');
+          }}
+          label="ダンゴムシ コロコロめいろ"
+          hit={[0.75 * pl.scale, 0.5 * pl.scale]}
+        >
+          <group scale={1.1 * pl.scale}>
+            <PotPortalModel />
           </group>
         </Portal>
         <Portal position={at(2)} onTap={() => go('battle')} label="むしずもう" hit={[1.0 * pl.scale, 0.7 * pl.scale]}>

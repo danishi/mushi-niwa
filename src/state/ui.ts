@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { VisitorId } from '../data/visitors';
 import type { SpeciesId } from '../sim/types';
 
-export type Screen = 'boot' | 'title' | 'garden' | 'care' | 'observe' | 'zukan' | 'battle' | 'quiz' | 'nest' | 'race';
+export type Screen = 'boot' | 'title' | 'garden' | 'care' | 'observe' | 'zukan' | 'battle' | 'quiz' | 'nest' | 'race' | 'maze';
 
 export type ZukanTab = 'mushi' | 'guest' | 'sticker' | 'photo';
 

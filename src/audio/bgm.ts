@@ -7,7 +7,7 @@
  */
 import type { Screen } from '../state/ui';
 
-export type BgmMood = 'title' | 'day' | 'night' | 'zukan' | 'quiz' | 'battle' | 'race' | 'nest';
+export type BgmMood = 'title' | 'day' | 'night' | 'zukan' | 'quiz' | 'battle' | 'race' | 'nest' | 'maze';
 
 export type BgmVoice = 'bell' | 'tri' | 'pluck' | 'flute' | 'square' | 'marimba' | 'sine';
 export type DrumName = 'kick' | 'snare' | 'hat' | 'wood' | 'taiko' | 'rim' | 'shaker';
@@ -140,6 +140,19 @@ export const BGM_STYLES: Record<BgmMood, BgmStyle> = {
     lead: { voice: 'marimba', gain: 0.17, len: 1.6, density: 0.5, octave: 0.3 },
     sprinkle: 'drip',
   },
+  // ダンゴムシ コロコロめいろ: ころころ はずむ 木琴と はじく ベース（すこし はねる）
+  maze: {
+    beat: 0.22,
+    stepsPerBar: 8,
+    root: 69,
+    scale: PENTA,
+    chords: [0, 7, 9, 5],
+    swing: 0.16,
+    bass: { notes: [[0, 0, 2], [3, 7, 1], [4, 12, 2], [7, 7, 1]], voice: 'pluck', gain: 0.2 },
+    comp: { at: [2, 6], voice: 'marimba', gain: 0.045, len: 1 },
+    lead: { voice: 'marimba', gain: 0.16, len: 1.2, density: 0.6, octave: 0.3 },
+    drums: { wood: [0, 3, 6], shaker: [1, 2, 5, 7] },
+  },
 };
 
 /** 画面と 昼夜から 曲を きめる */
@@ -162,6 +175,8 @@ export function bgmMoodFor(screen: Screen, night: boolean): BgmMood {
       return 'race';
     case 'nest':
       return 'nest';
+    case 'maze':
+      return 'maze';
   }
 }
 

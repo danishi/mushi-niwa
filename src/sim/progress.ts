@@ -22,7 +22,9 @@ export type StatKey =
   | 'antBorn' // アリの 巣で 生まれた はたらきアリ
   | 'nestFlight' // 結婚飛行で とびたった 羽アリ
   | 'race' // むしレースを 走りおえた 回数
-  | 'raceHit'; // むしレースの 予想が あたった 回数
+  | 'raceHit' // むしレースの 予想が あたった 回数
+  | 'mazeGoal' // コロコロめいろで ゴールした 回数
+  | 'mazeBig'; // いちばん 大きい めいろで ゴールした 回数
 
 /** 記録から 計算する 値（ゲーム本体の 状態を 見る） */
 export type DerivedKey = 'met' | 'visitorKinds';

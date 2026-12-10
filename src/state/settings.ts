@@ -15,6 +15,8 @@ export interface SettingsState {
   tutorialDone: boolean;
   /** むしずもうの あそびかた（はじめの 説明）を 見おわった */
   sumoHowtoDone: boolean;
+  /** ダンゴムシ コロコロめいろの つぎに 遊ぶ 大きさ（クリアすると 1 段 大きく なる） */
+  mazeLevel: number;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -29,6 +31,7 @@ export const useSettings = create<SettingsState>()(
       showFps: false,
       tutorialDone: false,
       sumoHowtoDone: false,
+      mazeLevel: 1,
       set: (patch) => set(patch),
     }),
     {

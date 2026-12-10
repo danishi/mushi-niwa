@@ -50,11 +50,48 @@ export type IconName =
   | 'hill'
   | 'fallenleaf'
   | 'mud'
-  | 'stones';
+  | 'stones'
+  | 'maze'
+  | 'pillbug'
+  | 'bulb'
+  | 'level';
 
 const S = { stroke: '#4a3b2a', strokeWidth: 5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 const PATHS: Record<IconName, ReactElement> = {
+  // めいろ（かべの 線と まるまった ダンゴムシ）
+  maze: (
+    <g {...S}>
+      <rect x="14" y="14" width="72" height="72" rx="8" fill="#e8d6b4" />
+      <path d="M14 38 H58 M38 38 V62 M62 62 H86 M62 38 V62 M38 86 V74" fill="none" strokeWidth={6} />
+      <circle cx="26" cy="74" r="8" fill="#6b6a66" strokeWidth={3} />
+      <path d="M70 24 L76 30 L70 36" fill="none" stroke="#e5533d" strokeWidth={4} />
+    </g>
+  ),
+  // まるまった ダンゴムシ（背板の すじ）
+  pillbug: (
+    <g {...S}>
+      <circle cx="50" cy="52" r="30" fill="#6b6a66" />
+      <path d="M26 38 Q50 30 74 38 M22 50 Q50 42 78 50 M24 62 Q50 56 76 62 M32 73 Q50 70 68 73" fill="none" strokeWidth={3} stroke="#3b3a36" />
+      <ellipse cx="40" cy="36" rx="9" ry="4" fill="#ffffff" opacity="0.35" stroke="none" />
+    </g>
+  ),
+  // ヒント（でんきゅう）
+  bulb: (
+    <g {...S}>
+      <path d="M50 14 C32 14 22 28 22 42 C22 54 32 60 36 70 H64 C68 60 78 54 78 42 C78 28 68 14 50 14 Z" fill="#ffe08a" />
+      <path d="M38 78 H62 M41 86 H59" fill="none" strokeWidth={6} />
+      <path d="M44 56 L50 44 L56 56" fill="none" strokeWidth={4} stroke="#e0a100" />
+    </g>
+  ),
+  // まっすぐに もどす（水平器の あわ）
+  level: (
+    <g {...S}>
+      <rect x="10" y="36" width="80" height="28" rx="14" fill="#bfe6a8" />
+      <ellipse cx="50" cy="50" rx="11" ry="7" fill="#fffaf0" strokeWidth={3} />
+      <path d="M34 38 V62 M66 38 V62" fill="none" strokeWidth={3} />
+    </g>
+  ),
   flag: (
     <g {...S}>
       <path d="M28 88 V14" fill="none" strokeWidth={6} />

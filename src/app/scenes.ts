@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { BattleScene, battleShot } from '../screens/battle/BattleScene';
 import { CareScene, careShot } from '../screens/care/CareScene';
 import { GardenScene, gardenShot } from '../screens/garden/GardenScene';
+import { MazeScene, mazeShot } from '../screens/maze/MazeScene';
 import { NestScene, nestShot } from '../screens/nest/NestScene';
 import { ObserveScene, observeShot } from '../screens/observe/ObserveScene';
 import { QuizScene, quizShot } from '../screens/quiz/QuizScene';
@@ -27,6 +28,7 @@ const REGISTRY: Partial<Record<Screen, SceneEntry>> = {
   quiz: { Scene: QuizScene, shot: quizShot },
   nest: { Scene: NestScene, shot: nestShot },
   race: { Scene: RaceScene, shot: raceShot },
+  maze: { Scene: MazeScene, shot: mazeShot },
 };
 
 export function registerScene(screen: Screen, entry: SceneEntry) {

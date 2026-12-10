@@ -5,6 +5,8 @@
  */
 
 export type SfxName =
+  | 'knock'
+  | 'plop'
   | 'tap'
   | 'pop'
   | 'sparkle'
@@ -326,6 +328,16 @@ class AudioEngine {
         // 空の 上の とり「ぴーひょろろ」（とおくから）
         this.tone(1700, t, 0.5, { type: 'sine', gain: 0.08, slideTo: 2100, attack: 0.05 });
         for (let i = 0; i < 3; i++) this.tone(1900 - i * 120, t + 0.55 + i * 0.14, 0.12, { type: 'sine', gain: 0.06, slideTo: 1500 - i * 100 });
+        break;
+      case 'knock':
+        // めいろの かべに ころん（木の 小枝に あたる 音）
+        this.tone(520, t, 0.06, { type: 'triangle', gain: 0.16, slideTo: 380 });
+        this.noiseBurst(t, 0.04, { type: 'bandpass', freq: 1500, q: 2, gain: 0.08 });
+        break;
+      case 'plop':
+        // あなに すとん（ひゅるる… ぽこっ）
+        this.tone(900, t, 0.45, { type: 'sine', gain: 0.16, slideTo: 220 });
+        this.tone(180, t + 0.45, 0.16, { type: 'sine', gain: 0.25, slideTo: 120 });
         break;
       case 'nope':
         this.tone(330, t, 0.12, { type: 'sine', gain: 0.2 });

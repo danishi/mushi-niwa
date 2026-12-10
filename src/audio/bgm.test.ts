@@ -15,7 +15,7 @@ const MOODS = Object.keys(BGM_STYLES) as BgmMood[];
 
 describe('bgmMoodFor', () => {
   it('モードごとに ちがう 曲に なる', () => {
-    const screens: Screen[] = ['title', 'garden', 'zukan', 'quiz', 'battle', 'race', 'nest'];
+    const screens: Screen[] = ['title', 'garden', 'zukan', 'quiz', 'battle', 'race', 'nest', 'maze'];
     const moods = screens.map((s) => bgmMoodFor(s, false));
     expect(new Set(moods).size).toBe(screens.length);
   });
@@ -28,7 +28,7 @@ describe('bgmMoodFor', () => {
   });
 
   it('ほかの モードは 夜でも 曲が かわらない', () => {
-    for (const s of ['title', 'zukan', 'quiz', 'battle', 'race', 'nest'] as Screen[]) {
+    for (const s of ['title', 'zukan', 'quiz', 'battle', 'race', 'nest', 'maze'] as Screen[]) {
       expect(bgmMoodFor(s, true)).toBe(bgmMoodFor(s, false));
     }
   });

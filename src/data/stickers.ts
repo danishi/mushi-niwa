@@ -34,6 +34,9 @@ export const STICKERS: readonly StickerDef[] = [
   { id: 'race-1', label: 'むしレース', how: 'むしレースで よそうを する', need: { stat: 'race', n: 1 }, icon: 'flag', color: '#5aa9f0' },
   { id: 'race-hit', label: 'よそう あたり', how: 'むしレースで 1ばんを あてる', need: { stat: 'raceHit', n: 1 }, icon: 'flag', color: '#ff9f1c' },
   { id: 'race-hit-5', label: 'よそう めいじん', how: 'むしレースで 5かい 1ばんを あてる', need: { stat: 'raceHit', n: 5 }, icon: 'star', color: '#e5533d' },
+  { id: 'maze-1', label: 'コロコロ ゴール', how: 'ダンゴムシの めいろで ゴールする', need: { stat: 'mazeGoal', n: 1 }, icon: 'maze', color: '#8a8f99' },
+  { id: 'maze-10', label: 'めいろ めいじん', how: 'ダンゴムシの めいろで 10かい ゴールする', need: { stat: 'mazeGoal', n: 10 }, icon: 'maze', color: '#5c7cfa' },
+  { id: 'maze-big', label: 'おおきな めいろ', how: 'いちばん おおきな めいろで ゴールする', need: { stat: 'mazeBig', n: 1 }, icon: 'star', color: '#2f9e44' },
   { id: 'met-6', label: 'なかま 6しゅるい', how: '6しゅるいの むしを そだてる', need: { stat: 'met', n: 6 }, icon: 'book', color: '#a47148' },
   { id: 'met-all', label: 'むし はかせ', how: 'ぜんぶの むしを そだてる', need: { stat: 'met', n: SPECIES_ORDER.length }, icon: 'star', color: '#d4a017' },
 ];
