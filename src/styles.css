@@ -3023,7 +3023,7 @@ ruby rt {
 }
 
 .maze-ready {
-  max-height: 46%;
+  max-height: 52%;
   padding: 10px 14px;
   text-align: center;
 }
@@ -3076,6 +3076,24 @@ ruby rt {
   justify-content: center;
   flex-wrap: wrap;
   margin: 6px 0 4px;
+}
+
+.maze-lock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--c-ink-soft);
+  text-align: left;
+}
+
+.maze-lock svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
 }
 
 .maze-ready .sci {
@@ -3243,7 +3261,17 @@ ruby rt {
     max-height: none;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+  }
+
+  /* まん中に よせる（justify-content: center だと、はみだした ときに 上が きれて スクロールで 見られない） */
+  .maze-ready > :first-child,
+  .maze-result > :first-child {
+    margin-top: auto;
+  }
+
+  .maze-ready > :last-child,
+  .maze-result > :last-child {
+    margin-bottom: auto;
   }
 
   .maze-ready-btns {

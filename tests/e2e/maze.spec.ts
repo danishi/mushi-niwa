@@ -74,6 +74,8 @@ test('pill bug maze: roll with the arrows, reach the flower pot, and grow the ma
   await expect(page.getByTestId('maze-hud')).toBeVisible();
   await expect(page.getByTestId('maze-ready')).toBeVisible();
   await expect(page.getByTestId('maze-level-chip')).toContainText('めいろ 1');
+  // タブレット・スマホでは 画面の 向きの ロックを 案内する（ページからは 回転を 止められない）
+  await expect(page.getByTestId('maze-lock')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as unknown as W).__mushi.bgm()), { timeout: 30000 }).toBe('maze');
   // 1 だんめは あな・みずたまりが ない
   expect(await page.evaluate(() => (window as unknown as W).__mushi.mazeRun.current!.maze.hazards.length)).toBe(0);

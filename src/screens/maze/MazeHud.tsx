@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { audio } from '../../audio/audio';
-import { MAZE_FACTS, MAZE_NOTE } from '../../data/maze';
+import { MAZE_FACTS, MAZE_LOCK_HINT, MAZE_NOTE } from '../../data/maze';
 import { BIG_LEVEL, useMaze } from '../../state/maze';
 import { bindArrowKeys, calibrate, gyroStatus, keys, releaseKeys, requestGyro } from '../../state/tilt';
 import { useUi } from '../../state/ui';
@@ -119,6 +119,8 @@ function Ready() {
     speak(level === 1 ? 'ダンゴムシを ころがして、うえきばちの おうちまで つれて いこう！' : `めいろ ${level}。 うえきばちの おうちまで ころがそう！`);
   }, [level]);
   const holes = maze?.hazards.length ?? 0;
+  // スマホ・タブレットだけ（かたむける 端末）
+  const touch = typeof window !== 'undefined' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window || window.matchMedia?.('(any-pointer: coarse)').matches);
   return (
     <div className="sheet maze-ready" data-testid="maze-ready" ref={ref}>
       <h3>
@@ -163,6 +165,14 @@ function Ready() {
           </button>
         ) : null}
       </div>
+      {touch ? (
+        <p className="maze-lock" data-testid="maze-lock">
+          <Icon name="level" />
+          <span>
+            <Ruby text={MAZE_LOCK_HINT} />
+          </span>
+        </p>
+      ) : null}
       <p className="sci">
         <Ruby text={MAZE_NOTE} />
       </p>
