@@ -167,7 +167,7 @@ function Ready() {
       </div>
       {touch ? (
         <p className="maze-lock" data-testid="maze-lock">
-          <Icon name="level" />
+          <Icon name="rotlock" />
           <span>
             <Ruby text={MAZE_LOCK_HINT} />
           </span>
@@ -206,26 +206,37 @@ function Playing() {
       ) : null}
       <div className="hud-spacer" />
       <div className={`maze-controls${gyro ? ' gyro' : ''}`} ref={ref}>
-        <IconButton
-          icon="bulb"
-          label="ヒント"
-          active={hintUntil > now}
-          onPress={() => {
-            hint();
-            tick((n) => n + 1);
-          }}
-          testId="maze-hint"
-        />
-        {gyro ? (
+        {/* ボタンの 下に みじかい ことば（絵だけでは わかりにくい。ユーザー指摘） */}
+        <span className="maze-tool">
           <IconButton
-            icon="level"
-            label="まっすぐに もどす"
+            icon="bulb"
+            label="ヒント"
+            active={hintUntil > now}
             onPress={() => {
-              calibrate();
-              speak('いまの もちかたが まっすぐ だよ');
+              hint();
+              tick((n) => n + 1);
             }}
-            testId="maze-level"
+            testId="maze-hint"
           />
+          <span className="maze-tool-label" aria-hidden>
+            ヒント
+          </span>
+        </span>
+        {gyro ? (
+          <span className="maze-tool">
+            <IconButton
+              icon="level"
+              label="まっすぐに もどす"
+              onPress={() => {
+                calibrate();
+                speak('いまの もちかたが まっすぐ だよ');
+              }}
+              testId="maze-level"
+            />
+            <span className="maze-tool-label" aria-hidden>
+              まっすぐ
+            </span>
+          </span>
         ) : (
           <ArrowPad />
         )}

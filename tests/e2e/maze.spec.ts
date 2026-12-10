@@ -157,3 +157,52 @@ test('pill bug maze: falling into a hole or a puddle only sends the bug back to 
   await page.getByTestId('maze-hint').tap();
   await expect(page.getByTestId('maze-callout')).toContainText('ひかる みち');
 });
+
+/**
+ * ジャイロの まね：画面の 向き a（横長は 端末の 上が 画面の 左 = 90）で、画面の 右・下 方向の 重力 (gx, gy) に なる β・γ を 送りつづける。
+ * テストの ブラウザは 横長でも 画面の 向きの 値が たての まま（iPad の Safari で 左右と 上下が 入れかわった ときと 同じ）。
+ */
+async function fakeGyro(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __grav: { gx: number; gy: number } };
+    w.__grav = { gx: 0, gy: 0.64 };
+    setInterval(() => {
+      const a = window.innerWidth > window.innerHeight ? Math.PI / 2 : 0;
+      const { gx, gy } = w.__grav;
+      const r = gx * Math.cos(a) - gy * Math.sin(a);
+      const d = gx * Math.sin(a) + gy * Math.cos(a);
+      const beta = Math.asin(d);
+      const gamma = Math.asin(r / Math.cos(beta));
+      const e = new Event('deviceorientation');
+      Object.defineProperties(e, { alpha: { value: 0 }, beta: { value: (beta * 180) / Math.PI }, gamma: { value: (gamma * 180) / Math.PI } });
+      window.dispatchEvent(e);
+    }, 50);
+  });
+}
+
+test('pill bug maze: tilting the device rolls the bug the way it leans (portrait and landscape)', WIDE, async ({ page }) => {
+  await fakeGyro(page);
+  await toGarden(page);
+  await page.evaluate(() => {
+    const m = (window as unknown as W).__mushi;
+    m.maze.getState().setup(2);
+    m.ui.getState().go('maze');
+  });
+  await settled(page);
+  await page.getByTestId('maze-start').tap();
+  // ジャイロが つかえる ときは 矢印ではなく「まっすぐ」ボタン（ことばつき）
+  await expect(page.getByTestId('maze-level')).toBeVisible({ timeout: 10000 });
+  await expect(page.getByTestId('maze-pad')).toHaveCount(0);
+  await expect(page.locator('.maze-tool-label')).toHaveText(['ヒント', 'まっすぐ']);
+  const tilt = () => page.evaluate(() => (window as unknown as W).__mushi.tilt());
+  // はじめの 持ちかたが まっすぐ
+  await expect.poll(async () => Math.hypot((await tilt()).x, (await tilt()).y)).toBeLessThan(0.05);
+  // 画面の 右を 下げると 右へ
+  await page.evaluate(() => ((window as unknown as { __grav: { gx: number; gy: number } }).__grav = { gx: 0.17, gy: 0.64 }));
+  await expect.poll(async () => (await tilt()).x).toBeGreaterThan(0.5);
+  expect(Math.abs((await tilt()).y)).toBeLessThan(0.2);
+  // 画面の 手前を 下げると 手前へ
+  await page.evaluate(() => ((window as unknown as { __grav: { gx: number; gy: number } }).__grav = { gx: 0, gy: 0.8 }));
+  await expect.poll(async () => (await tilt()).y).toBeGreaterThan(0.5);
+  expect(Math.abs((await tilt()).x)).toBeLessThan(0.2);
+});

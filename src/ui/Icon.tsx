@@ -54,7 +54,8 @@ export type IconName =
   | 'maze'
   | 'pillbug'
   | 'bulb'
-  | 'level';
+  | 'level'
+  | 'rotlock';
 
 const S = { stroke: '#4a3b2a', strokeWidth: 5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -84,12 +85,23 @@ const PATHS: Record<IconName, ReactElement> = {
       <path d="M44 56 L50 44 L56 56" fill="none" strokeWidth={4} stroke="#e0a100" />
     </g>
   ),
-  // まっすぐに もどす（水平器の あわ）
+  // まっすぐに もどす：よこに した タブレットの まん中に 玉、まわりに「もとに もどす」矢印
   level: (
     <g {...S}>
-      <rect x="10" y="36" width="80" height="28" rx="14" fill="#bfe6a8" />
-      <ellipse cx="50" cy="50" rx="11" ry="7" fill="#fffaf0" strokeWidth={3} />
-      <path d="M34 38 V62 M66 38 V62" fill="none" strokeWidth={3} />
+      <path d="M14 50 A36 36 0 1 1 50 86" fill="none" stroke="#5aa9f0" strokeWidth={7} />
+      <path d="M62 78 L50 86 L60 96" fill="none" stroke="#5aa9f0" strokeWidth={7} />
+      <rect x="28" y="35" width="44" height="30" rx="6" fill="#fffaf0" />
+      <path d="M50 40 V60 M36 50 H64" fill="none" stroke="#c8b89c" strokeWidth={2.5} />
+      <circle cx="50" cy="50" r="7" fill="#6b6a66" strokeWidth={3} />
+    </g>
+  ),
+  // 画面の 向きの ロック（かぎと まわる 矢印。端末の 回転ロックと 同じ しるし）
+  rotlock: (
+    <g {...S}>
+      <path d="M14 50 A36 36 0 1 1 50 86" fill="none" stroke="#e07a5f" strokeWidth={6} />
+      <path d="M62 78 L50 86 L60 96" fill="none" stroke="#e07a5f" strokeWidth={6} />
+      <path d="M41 47 V40 A9 9 0 0 1 59 40 V47" fill="none" strokeWidth={5} />
+      <rect x="35" y="46" width="30" height="24" rx="4" fill="#ffd166" />
     </g>
   ),
   flag: (

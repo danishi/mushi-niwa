@@ -1,6 +1,6 @@
 // ダンゴムシ コロコロめいろの 見た目を 撮る（開発用。先に `npm run build` と `npx vite preview --port 4173`）。
 //   node scripts/maze-shots.mjs <outDir>
-//   LEVEL=5 で めいろの 大きさ、WIDE=1 で iPad 横、PHONE_WIDE=1 で スマホ 横、GARDEN=1 で にわの 入口も 撮る（GARDEN=only で にわだけ）
+//   LEVEL=5 で めいろの 大きさ、GYRO=1 で ジャイロの まね（「まっすぐ」ボタンの 画面）、WIDE=1 で iPad 横、PHONE_WIDE=1 で スマホ 横、GARDEN=1 で にわの 入口も 撮る（GARDEN=only で にわだけ）
 import fs from 'node:fs';
 import path from 'node:path';
 import { webkit, devices } from '@playwright/test';
@@ -18,6 +18,17 @@ const ctx = await browser.newContext(
       : { ...devices['iPhone 16'], deviceScaleFactor: 2 },
 );
 const page = await ctx.newPage();
+if (process.env.GYRO) {
+  // 45° ほど 手前に 立てて 持った まま（画面の 向きに あわせた β・γ）
+  await page.addInitScript(() => {
+    setInterval(() => {
+      const land = window.innerWidth > window.innerHeight;
+      const e = new Event('deviceorientation');
+      Object.defineProperties(e, { alpha: { value: 0 }, beta: { value: land ? 0 : 40 }, gamma: { value: land ? -40 : 0 } });
+      window.dispatchEvent(e);
+    }, 50);
+  });
+}
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 page.on('console', (m) => m.type() === 'error' && console.log('console', m.text()));
 await page.goto('http://localhost:4173/mushi-niwa/?e2e');
