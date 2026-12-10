@@ -13,6 +13,7 @@ type W = Window & {
     progress: { getState: () => { stickers: string[] } };
     maze: { getState: () => { level: number; phase: string; setup: (level?: number) => void } };
     mazeRun: { current: Run | null };
+    tilt: () => { x: number; y: number };
     bgm: () => string | null;
   };
   __r3f: {
@@ -85,6 +86,8 @@ test('pill bug maze: roll with the arrows, reach the flower pot, and grow the ma
   const y0 = await page.evaluate(() => (window as unknown as W).__mushi.mazeRun.current!.y);
   await page.getByTestId('maze-up').dispatchEvent('pointerdown');
   await page.getByTestId('maze-right').dispatchEvent('pointerdown');
+  // 矢印が かたむきに なって いる（押した 向き）
+  await expect.poll(() => page.evaluate(() => (window as unknown as W).__mushi.tilt())).toEqual({ x: expect.closeTo(0.707, 2), y: expect.closeTo(-0.707, 2) });
   // スタートは 左下の すみ。上か 右の どちらかは かならず ひらいて いる（めいろは 毎回 ちがうので 向きは きめない）
   await expect
     .poll(

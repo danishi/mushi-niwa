@@ -57,7 +57,6 @@ function ArrowPad() {
           data-testid={`maze-${p.dir}`}
           onPointerDown={(e) => {
             e.preventDefault();
-            (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
             press(p.dir, true);
           }}
           onPointerUp={() => press(p.dir, false)}
