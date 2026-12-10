@@ -47,7 +47,7 @@ const NO_GESTURES: Gesture[] = [];
 /** いかくで 後ろあしを つかって はらの 毛を とばす タランチュラ */
 const HAIR_KICKERS = new Set<VisitorId>(['ruburon', 'tarantula']);
 /** ゆっくり はう 子（ちかくから 来て、歩みも おそい） */
-const CRAWLERS = new Set<VisitorId>(['katatsumuri', 'mimizu', 'saddleback', 'yakeyasude']);
+const CRAWLERS = new Set<VisitorId>(['katatsumuri', 'mimizu', 'saddleback', 'yakeyasude', 'yamabiru', 'madani']);
 /** いる 間は ちょこちょこ 歩かず、その場に すわって いる 子（カエル） */
 const SITTERS = new Set<VisitorId>(['amagaeru']);
 /** いる 間 ずっと 風に ゆれる 葉の まねを する 子（コノハムシ） */
@@ -77,7 +77,7 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
     const side = at[0] >= 0 ? 1 : -1;
     // ハエは 上の 段へ 空から おりて くる
     if (lander) return home.clone().add(new THREE.Vector3(side * 3, 1.8, 1));
-    // カタツムリ・ミミズ・イモムシ・ヤスデは ゆっくりなので ちかくから
+    // カタツムリ・ミミズ・イモムシ・ヤスデ・ヒル・ダニは ゆっくりなので ちかくから
     if (def.where === 'ground') return home.clone().add(new THREE.Vector3(side * (CRAWLERS.has(id) ? 0.45 : 1.1), 0, 0));
     // クモは 上から 糸で おりてくる。木に のぼる アリは 奥の 板の 上の はしから 歩いて おりる
     if (!def.flier) return home.clone().add(new THREE.Vector3(0, id === 'jorougumo' ? 1.0 : 0.5, 0));
@@ -224,8 +224,8 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
         const dx = target.x - g.position.x;
         const dz = target.z - g.position.z;
         if (dx * dx + dz * dz > 0.0004) g.rotation.y = THREE.MathUtils.damp(g.rotation.y, Math.atan2(dx, dz), 6, dt);
-      } else if (id === 'guntaiari' || id === 'mimizu' || id === 'yakeyasude') {
-        // 行列は 来た ときの 向きの まま 横切りつづける。ミミズ・ヤスデも 横を むいた まま（長い からだが よく 見える）
+      } else if (id === 'guntaiari' || id === 'mimizu' || id === 'yakeyasude' || id === 'yamabiru') {
+        // 行列は 来た ときの 向きの まま 横切りつづける。ミミズ・ヤスデ・ヒルも 横を むいた まま（長い からだが よく 見える）
       } else if (JITTERY.has(id)) {
         // 蚊は ちょこちょこ 向きを かえる
         g.rotation.y = THREE.MathUtils.damp(g.rotation.y, Math.sin(a.t * 1.7) * 1.1 + Math.sin(a.t * 4.1) * 0.4, 4, dt);

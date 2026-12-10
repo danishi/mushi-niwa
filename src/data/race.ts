@@ -98,6 +98,10 @@ export const VISITOR_RACE: Record<VisitorId, RacerTraits | null> = {
   mimizu: { style: 'slow', rain: true },
   // ヤスデは 雨が つづくと たくさん 出て くる
   yakeyasude: { style: 'slow', rain: true },
+  // ヤマビルは しゃくとりで すすみ、雨の 日や 雨あがりに よく うごく
+  yamabiru: { style: 'slow', rain: true },
+  // マダニは 草の 上で じっと まつ。歩くのは ゆっくり
+  madani: { style: 'slow' },
   jorougumo: { style: 'walk' },
   // アシダカグモは 家の 中で いちばん はやく 走る クモの ひとつ
   ashidakagumo: { style: 'walk', pace: 1.08 },

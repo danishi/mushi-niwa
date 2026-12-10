@@ -6,7 +6,7 @@ import { newAnim } from '../../creatures/anim';
 import { GestureRunner, type Gesture } from '../../creatures/gestures';
 import { SoloContext } from '../../creatures/parts';
 import { gesturesOf, modelFor } from '../../creatures/registry';
-import { VISITOR_ADULTS, VISITOR_LARVAE, VISITOR_MODELS } from '../../creatures/visitors';
+import { VISITOR_ADULTS, VISITOR_FED, VISITOR_LARVAE, VISITOR_MODELS } from '../../creatures/visitors';
 import { SPECIES } from '../../data/species';
 import { VISITORS, type VisitorId } from '../../data/visitors';
 import type { SpeciesId } from '../../sim/types';
@@ -121,8 +121,8 @@ function hasInstances(g: THREE.Object3D | null): boolean {
  */
 export function GuestSpecimen({ id, alt = false }: { id: VisitorId; alt?: boolean }) {
   // ガ・蚊・ハエは ずかんで 幼虫の すがたにも 切りかえられる（幼虫は にわには 来ない）。
-  // 幼虫で 来る サドルバックキャタピラーは おとなの すがたに 切りかえられる
-  const Alt = alt ? (VISITOR_LARVAE[id] ?? VISITOR_ADULTS[id]) : undefined;
+  // 幼虫で 来る サドルバックキャタピラーは おとなの すがたに、ヤマビル・マダニは 血を すって ふくらんだ すがたに 切りかえられる
+  const Alt = alt ? (VISITOR_LARVAE[id] ?? VISITOR_ADULTS[id] ?? VISITOR_FED[id]) : undefined;
   const Model = Alt ?? VISITOR_MODELS[id];
   const flier = !Alt && VISITORS[id].where === 'air';
   const spin = useRef<THREE.Group>(null);
@@ -228,7 +228,7 @@ export function ZukanScene() {
       <Meadow radius={8} />
       {open || guest ? <Pedestal /> : null}
       <Specimen />
-      {guest ? <GuestSpecimen key={`${guest}-${alt && (VISITOR_LARVAE[guest] ?? VISITOR_ADULTS[guest]) ? 'alt' : 'main'}`} id={guest} alt={alt} /> : null}
+      {guest ? <GuestSpecimen key={`${guest}-${alt && (VISITOR_LARVAE[guest] ?? VISITOR_ADULTS[guest] ?? VISITOR_FED[guest]) ? 'alt' : 'main'}`} id={guest} alt={alt} /> : null}
     </group>
   );
 }

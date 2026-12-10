@@ -1,5 +1,5 @@
 // ずかんの 標本を 撮って、造形を 見くらべる（開発用。先に `npm run build` と `npx vite preview --port 4173`）。
-//   node scripts/specimen-shots.mjs <outDir> [item,item,...]     item = species | species:stage | guest:id | guest:id:larva | guest:id:adult | guests
+//   node scripts/specimen-shots.mjs <outDir> [item,item,...]     item = species | species:stage | guest:id | guest:id:larva | guest:id:adult | guest:id:fed | guests
 //   BIG=1 で 大きく（1 コマ 1 ファイル）、既定は 小さく 撮って コンタクトシートに まとめる。ANGLES=n で 1 体あたりの 枚数
 //   種・段階の 一覧は src/data/species と src/data/visitors.ts に 合わせて ここも 足す
 import fs from 'node:fs';
@@ -16,11 +16,13 @@ const SPECIES = {
   kabutomushi: 3, namiageha: 4, suzumushi: 2, nanahoshi: 4, kaiko: 4, miidera: 1, marukubi: 1, ookamakiri: 3, tobizumukade: 2,
   madarasasori: 2, gomadara: 3, ookuwagata: 3, nokogiri: 3, oomurasaki: 4, nanafushi: 3, usubakagerou: 3, gengorou: 3,
 };
-const GUESTS = ['shiokara', 'monshiro', 'tonosama', 'dangomushi', 'aburazemi', 'akiakane', 'kanabun', 'kurooari', 'shouryou', 'hotaru', 'enmakorogi', 'jorougumo', 'katatsumuri', 'oniyanma', 'hakiriari', 'oosuzumebachi', 'guntaiari', 'hiari', 'sashihariari', 'burudogguari', 'seakagokegumo', 'oomukade', 'kurodokushibogumo', 'kabakikomachigumo', 'ruburon', 'tarantula', 'herakuresu', 'ooenmahanmyou', 'mimizu', 'ashidakagumo', 'tamamushi', 'konohamushi', 'amagaeru', 'miyamakuwagata', 'minminzemi', 'mitsubachi', 'afurikamitsubachi', 'kirigirisu', 'gohonzuno', 'oosukashiba', 'yonagunisan', 'iraga', 'hitosujishimaka', 'hirozukinbae', 'saddleback', 'yakeyasude'];
+const GUESTS = ['shiokara', 'monshiro', 'tonosama', 'dangomushi', 'aburazemi', 'akiakane', 'kanabun', 'kurooari', 'shouryou', 'hotaru', 'enmakorogi', 'jorougumo', 'katatsumuri', 'oniyanma', 'hakiriari', 'oosuzumebachi', 'guntaiari', 'hiari', 'sashihariari', 'burudogguari', 'seakagokegumo', 'oomukade', 'kurodokushibogumo', 'kabakikomachigumo', 'ruburon', 'tarantula', 'herakuresu', 'ooenmahanmyou', 'mimizu', 'ashidakagumo', 'tamamushi', 'konohamushi', 'amagaeru', 'miyamakuwagata', 'minminzemi', 'mitsubachi', 'afurikamitsubachi', 'kirigirisu', 'gohonzuno', 'oosukashiba', 'yonagunisan', 'iraga', 'hitosujishimaka', 'hirozukinbae', 'saddleback', 'yakeyasude', 'yamabiru', 'madani'];
 
 const LARVAE = ['oosukashiba', 'yonagunisan', 'iraga', 'hitosujishimaka', 'hirozukinbae'];
 // 幼虫で 来る 子の おとな（ずかんでだけ 見られる）
 const ADULTS = ['saddleback'];
+// 血を すって ふくらんだ すがた（ずかんでだけ 見られる）
+const FED = ['yamabiru', 'madani'];
 
 const vw = big ? 860 : 560;
 const vh = Math.round((vw * 760) / 560);
@@ -100,6 +102,23 @@ if (adults.length) {
       u.setZukanGuestAlt(true);
     }, id);
     await shot(`guest-${id}-adult`);
+  }
+}
+// 血を すった すがた：guest:id:fed、または guests で ぜんぶ
+const feds = FED.filter((id) => !only || only.includes('guests') || only.includes(`guest:${id}:fed`));
+if (feds.length) {
+  await page.evaluate(() => {
+    const u = window.__mushi.ui.getState();
+    u.setZukan(null);
+    u.setZukanTab('guest');
+  });
+  for (const id of feds) {
+    await page.evaluate((id) => {
+      const u = window.__mushi.ui.getState();
+      u.setZukanGuest(id);
+      u.setZukanGuestAlt(true);
+    }, id);
+    await shot(`guest-${id}-fed`);
   }
 }
 

@@ -131,3 +131,20 @@ test('zukan shows the saddleback caterpillar as a larva first and its moth on th
   await page.getByTestId('guest-stage-adult').tap();
   await expect(page.getByTestId('guest-facts')).toContainText('こげちゃいろ');
 });
+
+test('zukan shows the tick as usual first and swollen with blood on the second tab', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => {
+    const m = (window as unknown as { __mushi: Hooks & { progress: { getState: () => { foundVisitor: (id: string) => void } } } }).__mushi;
+    m.progress.getState().foundVisitor('madani');
+    m.ui.getState().go('zukan');
+  });
+  await settled(page);
+  await page.getByTestId('tab-guest').tap();
+  await page.getByTestId('guest-madani').tap();
+  // にわに 来るのは ふだんの すがた。血を すって ふくらんだ すがたは ずかんでだけ
+  await expect(page.getByTestId('guest-stage-usual')).toHaveClass(/on/);
+  await expect(page.getByTestId('guest-facts')).toContainText('6ぽん');
+  await page.getByTestId('guest-stage-fed').tap();
+  await expect(page.getByTestId('guest-facts')).toContainText('ふうせん');
+});

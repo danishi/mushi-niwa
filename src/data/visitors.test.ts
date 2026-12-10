@@ -177,4 +177,28 @@ describe('garden visitors', () => {
       expect(visitorsAt(true)).toContain(id);
     }
   });
+  it('adds a land leech and a hard tick whose engorged forms are only in the zukan', () => {
+    // ヤマビル・フタトゲチマダニは 日本に すむ 血を すう 生きもの。見つけた ときは まず「さわらないで」
+    const yb = VISITORS.yamabiru;
+    expect(yb).toMatchObject({ where: 'ground', react: 'curl', flier: false, safety: true });
+    expect(yb.notInsect).toMatch(/環形動物/);
+    expect(yb.facts.join('')).toMatch(/シャクトリムシ/);
+    const md = VISITORS.madani;
+    expect(md).toMatchObject({ where: 'ground', react: 'walk', flier: false, safety: true });
+    expect(md.notInsect).toMatch(/クモ/);
+    expect(md.facts.join('')).toMatch(/6ぽん/);
+    expect(md.caution).toMatch(/SFTS/);
+    expect(md.caution).toMatch(/引き抜かず/);
+    for (const v of [yb, md]) {
+      expect(v.abroad).toBeUndefined();
+      expect(v.caution).toBeTruthy();
+      expect(discoveryFact(v)).toMatch(/さわらないで/);
+      // 血を すって ふくらんだ すがたは ずかんでだけ（幼虫・おとなの 切りかえとは 別）
+      expect(v.fedFacts?.length).toBeGreaterThan(0);
+      expect(v.larvaFacts).toBeUndefined();
+      expect(v.adultFacts).toBeUndefined();
+      expect(visitorsAt(false)).toContain(v.id);
+      expect(visitorsAt(true)).toContain(v.id);
+    }
+  });
 });

@@ -649,6 +649,41 @@ const DRAW: Record<VisitorId, ReactElement> = {
       <circle cx="59" cy="78" r="3.5" fill="#e8e2b0" />
     </g>
   ),
+  yamabiru: (
+    <g>
+      {/* しゃくとりの 山なりの からだ（左が 後ろの 吸盤、右が 頭）。茶色に 黒い たての すじ 3 本 */}
+      <path d="M14 78 C18 30 50 18 66 36 C76 48 80 70 90 74" fill="none" stroke="#4a3b2a" strokeWidth={17} strokeLinecap="round" />
+      <path d="M14 78 C18 30 50 18 66 36 C76 48 80 70 90 74" fill="none" stroke="#8a5230" strokeWidth={11.5} strokeLinecap="round" />
+      <path d="M14 78 C18 30 50 18 66 36 C76 48 80 70 90 74" fill="none" stroke="#2a1810" strokeWidth={1.6} strokeLinecap="round" />
+      <path d="M17 78 C21 33 50 21 64 38 C74 50 78 70 88 72" fill="none" stroke="#2a1810" strokeWidth={1.4} strokeLinecap="round" opacity={0.7} />
+      <path d="M11 77 C15 27 50 15 68 34 C78 46 82 68 91 76" fill="none" stroke="#2a1810" strokeWidth={1.4} strokeLinecap="round" opacity={0.7} />
+      <ellipse cx="13" cy="84" rx="12" ry="4" fill="#9a6a44" {...S} strokeWidth={2.5} />
+      <ellipse cx="93" cy="77" rx="5" ry="3" fill="#9a6a44" {...S} strokeWidth={2} />
+      <circle cx="86" cy="68" r="1.3" fill="#140c0a" />
+      <circle cx="83" cy="64" r="1.3" fill="#140c0a" />
+    </g>
+  ),
+  madani: (
+    <g>
+      {/* 上から 見た メス（上が 頭）。あし 4 対、三角の 口、こげ茶の 背板、赤茶の からだに みぞ */}
+      {[
+        'M40 38 Q24 26 20 12',
+        'M38 46 Q20 40 10 32',
+        'M38 56 Q20 60 10 68',
+        'M40 64 Q26 76 22 90',
+      ].map((d, i) => (
+        <g key={i} fill="none" stroke="#9a5a32" strokeWidth={4} strokeLinecap="round">
+          <path d={d} />
+          <path d={d} transform="matrix(-1 0 0 1 100 0)" />
+        </g>
+      ))}
+      <path d="M44 22 L40 12 L50 16 L60 12 L56 22 Z" fill="#7a3c1c" {...S} strokeWidth={2.5} />
+      <ellipse cx="50" cy="56" rx="22" ry="28" fill="#8a4a26" {...S} />
+      <path d="M50 52 V80 M41 56 V76 M59 56 V76" stroke="#45200e" strokeWidth={2} strokeLinecap="round" />
+      <path d="M34 78 Q50 90 66 78" fill="none" stroke="#45200e" strokeWidth={1.8} strokeDasharray="3 2" />
+      <path d="M38 30 Q50 22 62 30 Q62 42 50 46 Q38 42 38 30 Z" fill="#6a3418" {...S} strokeWidth={2.5} />
+    </g>
+  ),
   yakeyasude: (
     <g>
       {/* ゆるく まがった ながい からだ（上が 頭）。節ごとに 2 対の あしと 平たい 張り出し */}

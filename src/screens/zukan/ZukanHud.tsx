@@ -149,11 +149,17 @@ function GuestDetail({ id }: { id: VisitorId }) {
   const v = VISITORS[id];
   // ガ・蚊・ハエは おとなと 幼虫を 切りかえて 見られる（幼虫は にわには 来ないので ずかんでだけ）。
   // 幼虫で 来る サドルバックキャタピラーは 逆に、ふだんが 幼虫で、おとなは ずかんでだけ
-  const altFacts = v.larvaFacts ?? v.adultFacts;
+  // ヤマビル・マダニは 血を すって ふくらんだ すがたを ずかんでだけ 見られる
+  const altFacts = v.larvaFacts ?? v.adultFacts ?? v.fedFacts;
   const alt = altOn && !!altFacts;
   const facts = alt ? altFacts! : v.facts;
   // ふだんの すがたと ずかんでだけの すがた（タブは 左が ふだん）
-  const tabs = v.adultFacts
+  const tabs = v.fedFacts
+    ? ([
+        [false, 'ふだん', 'usual'],
+        [true, 'ちを すった あと', 'fed'],
+      ] as const)
+    : v.adultFacts
     ? ([
         [false, '{幼虫|ようちゅう}', 'larva'],
         [true, 'おとな', 'adult'],

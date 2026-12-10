@@ -1,6 +1,6 @@
 /**
  * にわに ときどき 来る「おきゃくさん」。育てる ことは できないが、見つけて タップすると ずかんに のる。
- * 事実は docs/visitors-research.md（-2〜-13 も）の 出典つき 調査に もとづく。
+ * 事実は docs/visitors-research.md（-2〜-14 も）の 出典つき 調査に もとづく。
  */
 export type VisitorId =
   | 'shiokara'
@@ -48,7 +48,9 @@ export type VisitorId =
   | 'hirozukinbae'
   | 'kirigirisu'
   | 'saddleback'
-  | 'yakeyasude';
+  | 'yakeyasude'
+  | 'yamabiru'
+  | 'madani';
 
 export interface VisitorDef {
   id: VisitorId;
@@ -73,6 +75,8 @@ export interface VisitorDef {
   larvaFacts?: string[];
   /** 幼虫の すがたで 来る 子（サドルバックキャタピラー）の おとなの 豆知識（ずかんでだけ 見られる。モデルは VISITOR_ADULTS） */
   adultFacts?: string[];
+  /** 血を すって ふくらんだ すがたの 豆知識（ヤマビル・マダニ。ずかんでだけ 見られる。モデルは VISITOR_FED） */
+  fedFacts?: string[];
   notInsect?: string;
   /**
    * 豆知識の 1 つめが 安全の 話（見つけた ときは notInsect より 先に 読む）。
@@ -1316,6 +1320,83 @@ export const VISITORS: Record<VisitorId, VisitorDef> = {
     ],
   },
 
+  yamabiru: {
+    id: 'yamabiru',
+    name: 'ヤマビル',
+    kana: 'やまびる',
+    scientific: 'Haemadipsa zeylanica japonica',
+    where: 'ground',
+    react: 'curl',
+    flier: false,
+    time: 'any',
+    facts: [
+      'ひとや シカの ちを すう ヒルだよ。みつけても さわらないで、おとなに しらせてね',
+      'からだの まえと うしろに すいばんが あるよ。シャクトリムシの ように のびたり ちぢんだり して すすむんだ',
+      'どうぶつが ちかづくと、からだを ぴんと たてて、さきを ゆらゆら させるよ。いきや からだの あたたかさを かんじるのかも しれないね',
+      'めは 10こ も あるんだよ',
+      'あめの ひや あめあがりに よく うごくよ。かわいた ところは にがてなんだ',
+      'きの うえから おちて くるって いわれるけど、ほんとうは じめんから あしを のぼって くるんだ',
+    ],
+    fedFacts: [
+      'ちを すうと、じぶんの おもさの 10ばいくらいも のんで、まるまると ふくらむよ',
+      '1じかんくらい ちを すうと、ぽろっと おちて おちばの したに かくれるよ',
+      'すわれても ほとんど いたくないよ。ちが とまりにくく なる ものを だすから、はなれた あとも しばらく ちが でるんだ',
+      'いちど おなか いっぱいに なると、1ねん いじょう なにも たべなくても いきられるよ',
+    ],
+    notInsect: 'こんちゅうでは なくて、ミミズと おなじ なかま（{環形動物|かんけいどうぶつ}）だよ',
+    safety: true,
+    caution:
+      '湿った山林や沢沿い・けもの道にすむ陸生のヒルで、4〜11月の雨の日や雨上がりに活発になります。シカやイノシシに運ばれて分布が広がっています。かまれてもほとんど痛みはなく、知られている病原体の媒介もありませんが、唾液のヒルジンで血が止まりにくく、離れたあとも出血が続きます。山に入るときは長袖・長ズボンでズボンのすそを靴下に入れ、ヤマビル用の忌避剤を使い、ときどき足元を確かめましょう。吸いついたヒルは塩・アルコール・忌避剤をかけると離れます。かまれたら傷口から血を押し出すように洗って絆創膏で止血し、かゆみには抗ヒスタミン剤の軟膏を使ってください（アンモニアを含む薬はかゆみを強めることがあります）。',
+    color: '#8a5230',
+    // ほんとうは 3cm ほど。上の 段で 見つけやすい 大きさに する
+    scale: 4.4,
+    sources: [
+      'https://www.pref.chiba.lg.jp/shizen/yamabiru.html',
+      'https://www.city.akita.lg.jp/kurashi/pet/1006831.html',
+      'https://ja.wikipedia.org/wiki/%E3%83%A4%E3%83%9E%E3%83%93%E3%83%AB',
+    ],
+  },
+
+  madani: {
+    id: 'madani',
+    name: 'フタトゲチマダニ',
+    kana: 'ふたとげちまだに',
+    scientific: 'Haemaphysalis longicornis',
+    where: 'ground',
+    react: 'walk',
+    flier: false,
+    time: 'any',
+    facts: [
+      'ちいさな マダニだけど、ひとや どうぶつに くっついて ちを すうよ。みつけても さわらないで、おとなに しらせてね',
+      'くさの はっぱの うえで、どうぶつが とおるのを まって いるよ。まえあしを しょっかくの ように うごかして、においを さぐるんだ',
+      '{幼虫|ようちゅう}の ときは あしが 6ぽん。おおきく なると 8ぽんに なるよ',
+      'いえの ふとんに いる ダニとは ちがう しゅるいだよ。かたい からだの おおきめの ダニなんだ',
+      'そとで あそんだ あとは おふろで からだを みてね。くびや わきの したに くっついて いる ことが あるよ',
+    ],
+    fedFacts: [
+      'ちを すうと からだが ふうせんの ように ふくらんで、3ミリが 1センチくらいに なるよ',
+      'くちを ひふに しっかり さして、なんにちも はなれずに ちを すうんだ',
+      'おなか いっぱいに なると、じぶんで はなれて おちるよ',
+      'おかあさんは ちを すった あと、たまごを 2000こ いじょうも うむんだ',
+    ],
+    notInsect: 'こんちゅうでは なくて、クモと おなじ なかまの ダニだよ。おとなの あしは 8ぽん',
+    safety: true,
+    caution:
+      '草むらや山林、やぶのほか郊外の公園や河川敷にもすむ大型のダニで、春から秋に活発です。フタトゲチマダニは日本でSFTS（重症熱性血小板減少症候群）の感染にかかわり、日本紅斑熱などの病原体も運びます（ウイルスを持つのは一部のダニです）。家の中のダニとは種類が違います。草むらに入るときは長袖・長ズボン（すそは靴下に入れる）、明るい色の服、帽子・手袋を身につけ、DEETやイカリジンの虫よけを補助に使いましょう。帰ったら入浴して、首・耳・わきの下・足の付け根・手首・ひざの裏を確かめてください。吸血中のマダニは無理に引き抜かず（口が皮膚に残ったり病原体が入りやすくなったりします）、皮膚科などで取ってもらってください。刺されてから数週間は体調に気をつけ、熱が出たらマダニに刺されたことを伝えて受診してください。ペットのマダニ対策は獣医師に相談しましょう。',
+    color: '#8a4a26',
+    // ほんとうは 3mm ほど。上の 段で 見つけやすいよう うんと 大きく する
+    scale: 5.8,
+    sources: [
+      'https://www.mhlw.go.jp/content/10900000/001757359.pdf',
+      'https://www.hokeniryo.metro.tokyo.lg.jp/kankyo/eisei/yomimono/nezukon/madani.html',
+      'https://www.pref.kanagawa.jp/sys/eiken/008_topics/files/topics_130404.pdf',
+      'https://ja.wikipedia.org/wiki/%E3%83%95%E3%82%BF%E3%83%88%E3%82%B2%E3%83%81%E3%83%9E%E3%83%80%E3%83%8B',
+      'https://en.wikipedia.org/wiki/Haemaphysalis_longicornis',
+      'https://www.pref.aichi.jp/eiseiken/gijyutu/20224601.pdf',
+      'https://pmc.ncbi.nlm.nih.gov/articles/PMC5536051/',
+    ],
+  },
+
 };
 
 export const VISITOR_ORDER: VisitorId[] = [
@@ -1354,6 +1435,8 @@ export const VISITOR_ORDER: VisitorId[] = [
   'dangomushi',
   'yakeyasude',
   'mimizu',
+  'yamabiru',
+  'madani',
   'jorougumo',
   'ashidakagumo',
   'seakagokegumo',
