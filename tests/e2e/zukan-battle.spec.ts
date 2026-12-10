@@ -47,7 +47,8 @@ test('mushi-zumou can be played to a gentle result', WIDE, async ({ page }) => {
   const push = page.getByTestId('battle-push');
   await expect(push).toBeVisible();
   // はっけよい…（入場の 間は 押せない）→ のこった！
-  await expect(page.getByTestId('battle-intro')).toContainText('はっけよい');
+  // 取組の 時間は 描いた フレームで すすむ（1 フレーム 0.05 秒まで）ので、ソフトウェア描画の CI では 出るまで 数秒 かかる
+  await expect(page.getByTestId('battle-intro')).toContainText('はっけよい', { timeout: 15000 });
   await expect(page.getByTestId('battle-intro')).toHaveCount(0, { timeout: 15000 });
   // ボタンは 1 つ。技ゲージが いっぱいの ときに 押すと 得意技（相手の 技が 割りこまないよう、相手の ゲージは からに する）
   await page.evaluate(() => {
