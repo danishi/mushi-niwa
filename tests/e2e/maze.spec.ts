@@ -85,7 +85,17 @@ test('pill bug maze: roll with the arrows, reach the flower pot, and grow the ma
   const y0 = await page.evaluate(() => (window as unknown as W).__mushi.mazeRun.current!.y);
   await page.getByTestId('maze-up').dispatchEvent('pointerdown');
   await page.getByTestId('maze-right').dispatchEvent('pointerdown');
-  await expect.poll(() => page.evaluate(() => (window as unknown as W).__mushi.mazeRun.current!.vy), { timeout: 15000 }).toBeLessThan(-0.05);
+  // スタートは 左下の すみ。上か 右の どちらかは かならず ひらいて いる（めいろは 毎回 ちがうので 向きは きめない）
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const r = (window as unknown as W).__mushi.mazeRun.current!;
+          return Math.max(-r.vy, r.vx);
+        }),
+      { timeout: 15000 },
+    )
+    .toBeGreaterThan(0.05);
   await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup')));
   const moved = await page.evaluate(() => (window as unknown as W).__mushi.mazeRun.current!);
   expect(Math.hypot(moved.x - x0, moved.y - y0)).toBeGreaterThan(0.01);
