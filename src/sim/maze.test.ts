@@ -113,21 +113,23 @@ describe('rolling ball', () => {
       const run = startRun(m);
       const rand = seeded(seed + 100);
       let tilt = { x: 0, y: 0 };
+      // 毎ステップ expect を よぶと おそい（CI で 時間切れ）ので、いちばん 悪い 値を あつめて 最後に たしかめる
+      let gap = Infinity;
+      let outside = 0;
       for (let f = 0; f < 60 * 40; f++) {
         if (f % 20 === 0) tilt = { x: rand() * 2 - 1, y: rand() * 2 - 1 };
         stepMaze(run, tilt, 1 / 60);
         if (run.phase === 'goal') break;
         // 玉の 中心は いつも 盤の 中、かべとは 玉の 半径ぶん はなれて いる
-        expect(run.x).toBeGreaterThan(0);
-        expect(run.y).toBeGreaterThan(0);
-        expect(run.x).toBeLessThan(m.w);
-        expect(run.y).toBeLessThan(m.h);
+        if (run.x <= 0 || run.y <= 0 || run.x >= m.w || run.y >= m.h) outside++;
         for (const r of run.walls) {
           const cx = Math.min(Math.max(run.x, r.x0), r.x1);
           const cy = Math.min(Math.max(run.y, r.y0), r.y1);
-          expect(Math.hypot(run.x - cx, run.y - cy)).toBeGreaterThan(BALL_R - 0.02);
+          gap = Math.min(gap, Math.hypot(run.x - cx, run.y - cy));
         }
       }
+      expect(outside).toBe(0);
+      expect(gap).toBeGreaterThan(BALL_R - 0.02);
     }
   });
 
