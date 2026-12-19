@@ -2759,6 +2759,23 @@ ruby rt {
   margin-top: 18px;
 }
 
+/* ずっと 置いておく ことばの わく（PopSlot）。自分の 合成レイヤーを 持ちつづけ、出る 動きは
+   Web Animations で この わくに かける。中身は CSS の アニメーションを かけない（iOS の 残像よけ） */
+.hud > .pop-slot {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.pop-slot > * {
+  animation: none;
+}
+.pop-slot.empty {
+  visibility: hidden;
+}
+
 .battle-callout.tone-happening {
   background: linear-gradient(#5aa9f0, #2a6fb0);
   font-size: 22px;

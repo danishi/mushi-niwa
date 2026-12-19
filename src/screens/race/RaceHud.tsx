@@ -10,6 +10,7 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { SpeciesIcon } from '../../ui/SpeciesIcon';
 import { VisitorIcon } from '../../ui/VisitorIcon';
+import { PopSlot } from '../../ui/PopSlot';
 import { useSettledUnlock } from '../../ui/useSettledUnlock';
 import { LANE_COLORS, racePools, racerKana, racerName } from './racers';
 
@@ -164,39 +165,42 @@ function RaceBar() {
   );
 }
 
-function Running() {
-  const s = useRace((r) => r.state)!;
-  const field = useRace((r) => r.field)!;
+/**
+ * まん中の 大きな ことば（カウントダウン・できごと）と 下の 実況。
+ * 画面に いる あいだ ずっと 置いておく わく（`PopSlot`）の 中身だけを 入れかえる（iOS の 残像よけ）。
+ */
+function RacePops() {
+  const s = useRace((r) => r.state);
   const callout = useRace((r) => r.callout);
-  const line = useRace((r) => r.line);
-  const cheers = useRace((r) => r.cheers);
-  const cheer = useRace((r) => r.cheer);
-  const mine = field[s.guess]!;
-  // できごとは 声でも つたえる
-  useEffect(() => {
-    if (callout && callout.tone === 'happening') speak(callout.text);
-    if (callout && callout.tone === 'start' && callout.text === 'よーい…') speak(`${racerKana(mine)}を おうえんしよう！ よーい`);
-  }, [callout?.at]);
   const now = performance.now();
-  const count = s.ready > 0 ? Math.ceil(s.ready) : 0;
-  const showCallout = callout && now - callout.at < (callout.tone === 'happening' ? 2400 : 1400) && !(callout.text === 'よーい…' && count > 0);
-  const showLine = line && now - line.at < 2600;
-  const live = s.ready <= 0;
+  const run = s !== null && !s.done;
+  const count = run && s.ready > 0 ? Math.ceil(s.ready) : 0;
+  const showCallout =
+    run && count === 0 && callout !== null && now - callout.at < (callout.tone === 'happening' ? 2400 : 1400) && callout.text !== 'よーい…';
   return (
-    <>
-      <RaceBar />
+    <PopSlot show={count > 0 || showCallout} popKey={count > 0 ? `c${count}` : (callout?.at ?? 0)}>
       {count > 0 ? (
-        <div className="race-count" key={count} data-testid="race-count">
+        <div className="race-count" data-testid="race-count">
           {count}
         </div>
       ) : showCallout ? (
-        <div className={`battle-callout race-callout tone-${callout.tone}`} key={callout.at} data-testid="race-callout">
+        <div className={`battle-callout race-callout tone-${callout.tone}`} data-testid="race-callout">
           <Ruby text={callout.text} />
         </div>
       ) : null}
-      <div className="hud-spacer" />
-      {showLine ? (
-        <div className="bubble race-line" key={line.at} data-testid="race-line" style={{ ['--lane' as string]: line.who !== null ? LANE_COLORS[line.who] : undefined }}>
+    </PopSlot>
+  );
+}
+
+function RaceLine() {
+  const s = useRace((r) => r.state);
+  const field = useRace((r) => r.field);
+  const line = useRace((r) => r.line);
+  const show = s !== null && !s.done && field !== null && line !== null && performance.now() - line.at < 2600;
+  return (
+    <PopSlot show={show} popKey={line?.at ?? 0}>
+      {show ? (
+        <div className="bubble race-line" data-testid="race-line" style={{ ['--lane' as string]: line.who !== null ? LANE_COLORS[line.who] : undefined }}>
           {line.who !== null ? (
             <span className="race-line-icon">
               <RacerIcon r={field[line.who]!} />
@@ -207,6 +211,25 @@ function Running() {
           </span>
         </div>
       ) : null}
+    </PopSlot>
+  );
+}
+
+function Running() {
+  const s = useRace((r) => r.state)!;
+  const field = useRace((r) => r.field)!;
+  const callout = useRace((r) => r.callout);
+  const cheers = useRace((r) => r.cheers);
+  const cheer = useRace((r) => r.cheer);
+  const mine = field[s.guess]!;
+  // できごとは 声でも つたえる
+  useEffect(() => {
+    if (callout && callout.tone === 'happening') speak(callout.text);
+    if (callout && callout.tone === 'start' && callout.text === 'よーい…') speak(`${racerKana(mine)}を おうえんしよう！ よーい`);
+  }, [callout?.at]);
+  const live = s.ready <= 0;
+  return (
+    <>
       <div className={`race-controls${live ? '' : ' waiting'}`}>
         <button
           className="cheer-btn"
@@ -341,19 +364,11 @@ export function RaceHud() {
         </div>
         <span className="hud-spacer" />
       </div>
-      {!ready ? null : phase === 'pick' ? (
-        <>
-          <div className="hud-spacer" />
-          <Pick />
-        </>
-      ) : phase === 'run' ? (
-        <Running />
-      ) : (
-        <>
-          <div className="hud-spacer" />
-          <Result />
-        </>
-      )}
+      {ready && phase === 'run' ? <RaceBar /> : null}
+      {ready ? <RacePops /> : null}
+      <div className="hud-spacer" />
+      {ready ? <RaceLine /> : null}
+      {!ready ? null : phase === 'pick' ? <Pick /> : phase === 'run' ? <Running /> : <Result />}
     </div>
   );
 }
