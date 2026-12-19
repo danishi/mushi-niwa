@@ -37,6 +37,24 @@ test('settings are guarded by a parental gate', async ({ page }) => {
   await expect(page.getByTestId('settings-panel')).toHaveCount(0);
 });
 
+test('reads aloud with the chibi-tts voice', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(APP);
+  await page.getByTestId('boot-tap').tap();
+  await expect(page.getByTestId('title-hud')).toBeVisible();
+  await page.waitForFunction(() => '__mushi' in window);
+  type Hook = { __mushi: { voice: () => { state: string; error: string; spoken: number }; settings: { getState: () => { set: (p: object) => void } } } };
+  const voice = () => page.evaluate(() => (window as unknown as Hook).__mushi.voice());
+  // 起動の あと 裏で モデル（public/voice/）を 読みこむ
+  await expect.poll(async () => (await voice()).state, { timeout: 30000 }).toBe('ready');
+  await page.evaluate(() => (window as unknown as Hook).__mushi.settings.getState().set({ speech: true }));
+  await page.getByTestId('start-button').tap();
+  // 「あそぼう」を 声で 鳴らした
+  await expect.poll(async () => (await voice()).spoken).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
 test('PWA manifest is linked', async ({ page }) => {
   await page.goto(ROOT);
   const href = await page.locator('link[rel="manifest"]').getAttribute('href');

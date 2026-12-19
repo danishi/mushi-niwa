@@ -56,6 +56,10 @@ class AudioEngine {
   private noise!: AudioBuffer;
   private bgmVol = 0.5;
   private sfxVol = 0.8;
+  /** 読み上げの 声の 出口（はじめて 使う ときに 作る） */
+  private voiceGain: GainNode | null = null;
+  /** 読み上げの 間は BGM を 小さく する */
+  private ducked = false;
   private bgmMood: BgmMood | null = null;
   private bgmTimer: number | null = null;
   private nextNoteTime = 0;
@@ -114,8 +118,26 @@ class AudioEngine {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     // 人の耳に合わせて二乗カーブ
-    this.bgmGain.gain.setTargetAtTime(this.bgmVol * this.bgmVol * 0.35, t, 0.05);
+    this.bgmGain.gain.setTargetAtTime(this.bgmVol * this.bgmVol * 0.35 * (this.ducked ? 0.4 : 1), t, this.ducked ? 0.05 : 0.3);
     this.sfxGain.gain.setTargetAtTime(this.sfxVol * this.sfxVol, t, 0.02);
+  }
+
+  /** 読み上げの 声を 鳴らす 先。音が まだ アンロックされて いない ときは null */
+  voiceOut(): { ctx: AudioContext; out: AudioNode } | null {
+    if (!this.ctx || this.ctx.state !== 'running') return null;
+    if (!this.voiceGain) {
+      this.voiceGain = this.ctx.createGain();
+      this.voiceGain.gain.value = 1;
+      this.voiceGain.connect(this.master);
+    }
+    return { ctx: this.ctx, out: this.voiceGain };
+  }
+
+  /** 読み上げの 間 BGM を しぼる */
+  duck(on: boolean) {
+    if (this.ducked === on) return;
+    this.ducked = on;
+    this.applyVolumes();
   }
 
   private makeNoise() {

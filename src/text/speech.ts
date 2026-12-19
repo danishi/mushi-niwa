@@ -1,5 +1,6 @@
 import { useSettings } from '../state/settings';
 import { toReading } from './ruby';
+import { speakVoice, stopVoice } from './voice';
 
 let jaVoice: SpeechSynthesisVoice | null | undefined;
 
@@ -11,9 +12,24 @@ function pickVoice(): SpeechSynthesisVoice | null {
   return jaVoice ?? null;
 }
 
-/** 設定で読み上げがオンのときだけ、ひらがなの読みで話す（端末内の音声合成のみ使用） */
+/**
+ * 設定で読み上げがオンのとき（`force` は いつでも）話す。声は chibi-tts（`voice.ts`。端末の 中で 合成）。
+ * 声の 用意が できる まで・読めない 文は 端末の 音声合成で ひらがなの 読みを 話す。
+ */
 export function speak(text: string, force = false) {
   if (!force && !useSettings.getState().speech) return;
+  globalThis.speechSynthesis?.cancel();
+  if (speakVoice(text, () => speakSystem(text))) return;
+  speakSystem(text);
+}
+
+/** 読み上げを 止める */
+export function stopSpeaking() {
+  stopVoice();
+  globalThis.speechSynthesis?.cancel();
+}
+
+function speakSystem(text: string) {
   const synth = globalThis.speechSynthesis;
   if (!synth) return;
   synth.cancel();

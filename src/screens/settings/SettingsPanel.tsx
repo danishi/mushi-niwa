@@ -8,6 +8,7 @@ import { usePhotos } from '../../state/photos';
 import { useProgress } from '../../state/progress';
 import { useUi } from '../../state/ui';
 import { speak } from '../../text/speech';
+import { voiceStatus } from '../../text/voice';
 import { Icon } from '../../ui/Icon';
 
 const QUALITIES: Array<{ v: QualitySetting; label: string }> = [
@@ -48,7 +49,7 @@ export function SettingsPanel({ extra }: { extra?: ReactNode }) {
           />
         </label>
         <label className="row">
-          <span>読み上げ（端末の音声合成）</span>
+          <span>読み上げ</span>
           <input
             type="checkbox"
             checked={s.speech}
@@ -120,6 +121,10 @@ export function SettingsPanel({ extra }: { extra?: ReactNode }) {
         {extra}
         <p className="note">
           広告・課金・外部への送信はありません。データはこの端末の中だけに保存されます。
+        </p>
+        <p className="note" data-testid="voice-credit">
+          読み上げの声: chibi-tts（mio。Irodori-TTS v4.1-Small から学習、Apache-2.0）。端末の中で合成します
+          {voiceStatus.state === 'ready' ? '' : voiceStatus.state === 'failed' ? '（この端末では使えないため、端末の音声合成で読みます）' : '（準備中は端末の音声合成で読みます）'}
         </p>
         <p className="note" data-testid="app-version">
           バージョン {__APP_VERSION__}（ページを再読み込みすると最新版になります。ホーム画面のアプリは一度閉じて開き直してください）

@@ -12,6 +12,7 @@ import { TitleHud } from '../screens/title/TitleHud';
 import { ZukanHud } from '../screens/zukan/ZukanHud';
 import { FLAGS } from '../state/flags';
 import { useSettings } from '../state/settings';
+import { initVoice } from '../text/voice';
 import { useUi, type Screen } from '../state/ui';
 import { FpsMeter } from '../ui/FpsMeter';
 import { LoadingVeil } from '../ui/LoadingVeil';
@@ -47,6 +48,13 @@ export function App() {
       useUi.getState().sceneShown();
     }
   }, [webgl]);
+  // 最初の 画面が 描けたら 読み上げの 声の モデルを 裏で 読みこむ（ユーザー判断で 起動の あと すぐ）
+  const ready = useUi((s) => s.ready);
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.setTimeout(initVoice, 400);
+    return () => window.clearTimeout(id);
+  }, [ready]);
   const Hud = HUDS[screen];
 
   return (

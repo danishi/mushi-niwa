@@ -40,7 +40,8 @@ export default defineConfig({
         // index.html は 先に 取りおきしない。ページを 開く・リロードする たびに まず ネットから 最新を 取り、
         // つながらない ときだけ 前に 開いた ページを 使う（オフラインでも 遊べる）。
         // js / css は ファイル名に ハッシュが 入るので 取りおきして よい。
-        globPatterns: ['**/*.{js,css,svg,png,webmanifest}'],
+        // 読み上げの wasm も 取りおく（モデルの ファイル public/voice/ は chibi-runtime が 自分で Cache Storage に とっておく）。
+        globPatterns: ['**/*.{js,css,svg,png,webmanifest,wasm}'],
         navigateFallback: null,
         cleanupOutdatedCaches: true,
         skipWaiting: true,
@@ -61,6 +62,8 @@ export default defineConfig({
       },
     }),
   ],
+  // 読み上げの Worker（chibi-runtime）は wasm の 読みこみで 動的 import を 使うので ES モジュールで 出す
+  worker: { format: 'es' },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,

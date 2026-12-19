@@ -7,7 +7,7 @@
 
 | コマンド | 内容 |
 |---|---|
-| `npm run dev` | 開発サーバー（`http://localhost:5173/mushi-niwa/`。`?fps` で FPS メーター、`?speed=30` で時間を 30 倍速、`?e2e` でテスト用フック `window.__mushi`（ストア。むしずもうは `battle`、むしクイズは `quiz`、アリの すは `nest`、むしレースは `race`、コロコロめいろは `maze` と 玉の `mazeRun`・かたむき `tilt()`、いまの 曲は `bgm()`）と `window.__r3f`（three のシーン）。URL の スイッチは `src/state/flags.ts` で まとめて 読む。`?e2e` では おきゃくさんが すぐ来て、`window.__forceVisitor` で種類を指定できる（アリの すの 通りすがりは `__forcePasser`・`__forceSoil`、むしレースの 会場は `__forceVenue`）。`__mushi.night.value = true` で夜にできる。`?lite` は いちばん 軽い 描画（低画質・解像度 半分）に 固定） |
+| `npm run dev` | 開発サーバー（`http://localhost:5173/mushi-niwa/`。`?fps` で FPS メーター、`?speed=30` で時間を 30 倍速、`?e2e` でテスト用フック `window.__mushi`（ストア。読み上げの 声の 状態は `voice()`、むしずもうは `battle`、むしクイズは `quiz`、アリの すは `nest`、むしレースは `race`、コロコロめいろは `maze` と 玉の `mazeRun`・かたむき `tilt()`、いまの 曲は `bgm()`）と `window.__r3f`（three のシーン）。URL の スイッチは `src/state/flags.ts` で まとめて 読む。`?e2e` では おきゃくさんが すぐ来て、`window.__forceVisitor` で種類を指定できる（アリの すの 通りすがりは `__forcePasser`・`__forceSoil`、むしレースの 会場は `__forceVenue`）。`__mushi.night.value = true` で夜にできる。`?lite` は いちばん 軽い 描画（低画質・解像度 半分）に 固定） |
 | `npm run build` | 型チェック（tsc 7）＋本番ビルド（`dist/`） |
 | `npm test` | Vitest（ロジックのユニットテスト。`src/**/*.test.ts`） |
 | `npm run e2e` | Playwright（WebKit で iPhone 16 縦 / iPad Pro 11 横）。先に `npm run build` が必要。iPad 横は `@wide` を 付けた テスト（横長の レイアウトに かかわる もの）だけ |
@@ -22,7 +22,7 @@
 
 ## 技術スタック
 
-Vite 8 / TypeScript 7 / React 19 / three 0.187 / @react-three/fiber 9 / drei 10 / @react-three/postprocessing 3 / zustand 5 / idb-keyval / vite-plugin-pwa 2 / Vitest 5 / Playwright 1.65。
+Vite 8 / TypeScript 7 / React 19 / three 0.187 / @react-three/fiber 9 / drei 10 / @react-three/postprocessing 3 / zustand 5 / idb-keyval / vite-plugin-pwa 2 / chibi-runtime 0.1（読み上げ）/ Vitest 5 / Playwright 1.65。
 デプロイは GitHub Actions（`.github/workflows/ci.yml`）→ GitHub Pages。main への push でテスト後に自動デプロイ。
 
 ## 設計方針
@@ -158,11 +158,17 @@ Vite 8 / TypeScript 7 / React 19 / three 0.187 / @react-three/fiber 9 / drei 10 
   - ずかんは タブ（むし／おきゃくさん／シール／しゃしん）。おきゃくさんも むしと 同じく 台の 上の 3D（`GuestSpecimen`、外接箱で 大きさを そろえる）＋説明パネル（`ui.zukanGuest`）。説明パネル（`DetailSheet`）は 続きが あると 下に「↓」を 出す。
 - **リロードで最新版になる**（ユーザー要望）: Service Worker は index.html を 先に取りおかず、ページは NetworkFirst（`cache: 'no-cache'`、4 秒で オフライン用の 保存版に 切りかえ）。js/css は ハッシュ付きなので precache。新しい SW は skipWaiting / clientsClaim で すぐ入れかわるが、遊んでいる最中の 自動再読みこみは しない（タイトル画面で、しかも 開いている ページが 古い ときだけ。ページは ネット優先で もう 最新の ことが 多く、毎回 読みこみなおすと 公開の たびに 最初の 画面が チラつく。`src/app/pwa.ts`）。アプリに もどったときにも 更新を確かめる。設定画面に 版（`__APP_VERSION__`、CI では コミットの 先頭 7 文字）を出す。
 - **BGM は モードごとに ちがう 曲**（ユーザー要望）: 曲調の データは `src/audio/bgm.ts` の `BGM_STYLES`（タイトル＝オルゴール、にわ 昼＝6/8 の おさんぽ・夜＝虫の 声つきの しずかな 曲、ずかん＝ワルツ、クイズ＝時計の こちこち、むしずもう＝民謡音階の 太鼓と ふえ、むしレース＝うんどうかいの かけあし、アリの す＝土の 中の 木琴と しずく、コロコロめいろ＝はずむ 木琴）。どの 画面で どの 曲かは `bgmMoodFor(screen, night)`（Vitest あり）。にわ・お世話・かんさつは 同じ 曲で 昼夜だけ かわる。曲を 鳴らすのは `BgmDirector`（`src/app/`）が 画面の 切りかえを 見て 1 か所で きめ、昼夜の 切りかえは `syncBgm(night)`。各 HUD では `startBgm` を 呼ばない。曲は 2 小節の モチーフを AABA で くりかえし（16 小節ごとに 作りなおす）、曲が かわる ときは 曲ごとの 出口（`songOut`）を しぼって クロスフェード。
-- **3D アセットは外部に頼らない**: 虫・ジオラマはプロシージャル生成のみ（ロフト曲面・チューブ・プリミティブ）。音も Web Audio で合成（`src/audio/audio.ts`）。外部フォント・外部リクエストなし。
+- **読み上げの 声は chibi-tts**（ユーザー要望「Irodori-TTS を 使う」。Irodori-TTS 本体は 1B 級の Python モデルで ブラウザでは 動かない ので、Irodori-TTS v4.1-Small を 先生に した 4.5M パラメータの chibi-tts を npm `chibi-runtime` の WebAssembly で 端末の 中で 合成する。声は mio（女性）を そのまま・速さ 0.95。ユーザー判断）:
+  - モデル（chibi-tts int4 3.1MB・chibi-yomi int4 6.8MB・words.tsv）は 外部に 通信しない よう `public/voice/` に コミットして いっしょに 配る（出どころ・revision・ライセンスは `public/voice/README.md`、Apache-2.0）。`chibi-runtime` を 上げる ときは catalog の revision の ファイルに 入れかえる（大きさと SHA-256 を 確かめるので 古い ままだと 読めない）。
+  - 合成は Worker（`src/text/tts.worker.ts`。`vite.config.ts` の `worker.format: 'es'` が いる）で 文ごとに 作って 送り、`src/text/voice.ts` が BGM・効果音と 同じ AudioContext で 鳴らす（`audio.voiceOut()`、読む 間は BGM を しぼる `audio.duck()`）。最初の 画面が 描けたら 裏で 読みこむ（`initVoice`、2 回目からは chibi-runtime が Cache Storage に とっておく。wasm は precache）。
+  - 用意が できる まで・読めない 文・音が まだ アンロックされて いない とき・Worker や wasm SIMD が ない 端末は、今までの 端末の 音声合成（`speechSynthesis`）で 読む（`speak()`、`src/text/speech.ts`）。
+  - 声に 渡す 文は `voiceText()`（`src/text/voiceText.ts`、Vitest あり）: ルビは 読み（chibi-yomi は「コウチュウ{目|もく}」の 目を め と 読む など まちがえる）、区切りの 空白は のこす（ひらがなの 文は 区切りが ある ほうが アクセントが 正しい）、数字は 自前で ひらがなに（「〜」→ から、いっかげつ・ろっぽん・さんびき・ふたつ・しがつ など。chibi-yomi は「10かげつ」「3もん」を 読みまちがえる）。新しい 助数詞を 使う ときは ここに 足す。
+  - 設定画面に 声の 出どころを 出す（`voice-credit`）。E2E では `window.__mushi.voice()`（state・spoken）。
+- **3D アセットは外部に頼らない**: 虫・ジオラマはプロシージャル生成のみ（ロフト曲面・チューブ・プリミティブ）。音も Web Audio で合成（`src/audio/audio.ts`）。読み上げの 声の モデルも 自前で 配る（`public/voice/`）。外部フォント・外部リクエストなし。
 
 ## 規約
 
-- 子ども向けの文言はひらがな中心。漢字は `{漢字|かんじ}` 記法で書き、`<Ruby text>` で表示、`speak()` で読み上げ（`src/text/`）。大人向けの設定画面だけは通常表記。
+- 子ども向けの文言はひらがな中心。漢字は `{漢字|かんじ}` 記法で書き、`<Ruby text>` で表示、`speak()` で読み上げ（`src/text/`。声は chibi-tts、用意が できる まで 端末の 音声合成）。大人向けの設定画面だけは通常表記。
 - 操作はアイコン（`src/ui/Icon.tsx`）・音・動きで伝える。ボタンは `IconButton`（64px、最低 56px）。ホバー前提の UI やドラッグ操作は作らない。
 - E2E 用に主要要素へ `data-testid` を付ける。
 - 設定画面はペアレンタルゲート（歯車 2.5 秒長押し → 漢数字の順番タップ）の先に置く。
@@ -182,9 +188,10 @@ src/state/        zustand ストア（game / settings / ui）と env
 src/save/         端末内ストレージ
 src/audio/        効果音・BGM の合成
 src/ui/           HUD 部品（Icon、IconButton、ParentalGate、FpsMeter）
-src/text/         ルビ・読み上げ
+src/text/         ルビ・読み上げ（chibi-tts の Worker・声に 渡す 文の 変換）
 tests/e2e/        Playwright スモークテスト
 docs/             調査資料
+public/voice/     読み上げの 声の モデル（chibi-tts・chibi-yomi）
 ```
 
 ## ローカル環境メモ（Claude Code のサンドボックス）
