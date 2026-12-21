@@ -3,11 +3,12 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 /**
  * ぽんと 出て しばらくで 消える ことば（カウントダウン・できごと・実況）の 置き場所。
  *
- * iOS では、アニメーションで 出した 要素を 消したあとも その 絵が 画面に 残りつづける ことが あった
- * （3D の Canvas の 上。fill-mode を backwards に しても 直らなかった。むしレース）。
- * 合成レイヤーを 持つ 要素を 作っては 消す のを やめ、この わくは 画面に いる あいだ ずっと
- * 置いておく（`will-change` で 自分の レイヤーを 持ちつづける）。出す・消すは 中身の 入れかえだけで、
- * 出る ときの 動きも この わくに Web Animations で かける。中身には CSS の アニメーションを かけない。
+ * わくは 画面に いる あいだ ずっと 置いておき、中身だけを 入れかえる。出る ときの 動きは、
+ * `popKey` が かわる たびに わくへ Web Animations で かける（中身には CSS の アニメーションを かけない）。
+ *
+ * 出なおす たびに 動かす ために 出た 時刻を React の `key` に すると、同じ 瞬間に 出た ことばが
+ * となりどうしで 同じ `key` に なり、React が 消しそこねた 要素が 画面に 残りつづける
+ * （むしレースの どんぐり。できごとと 実況が 同時に 出る）。`popKey` は `key` では ないので 重なっても よい。
  */
 export function PopSlot({ show, popKey, children }: { show: boolean; popKey: string | number; children?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);

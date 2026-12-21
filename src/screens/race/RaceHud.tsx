@@ -167,7 +167,7 @@ function RaceBar() {
 
 /**
  * まん中の 大きな ことば（カウントダウン・できごと）と 下の 実況。
- * 画面に いる あいだ ずっと 置いておく わく（`PopSlot`）の 中身だけを 入れかえる（iOS の 残像よけ）。
+ * 画面に いる あいだ ずっと 置いておく わく（`PopSlot`）の 中身だけを 入れかえる。
  */
 function RacePops() {
   const s = useRace((r) => r.state);

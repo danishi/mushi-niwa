@@ -1094,8 +1094,7 @@ ruby rt {
   text-align: center;
   line-height: 1.3;
   word-break: keep-all;
-  /* 終わった あとは もとの 見た目と 同じなので 状態を のこさない（both / forwards だと iOS で
-     合成レイヤーが のこり、消した あとも 画面に 残像が 出る ことが あった） */
+  /* 終わった あとは もとの 見た目と 同じなので 状態を のこさない */
   animation: callout-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
 }
 
@@ -2759,8 +2758,8 @@ ruby rt {
   margin-top: 18px;
 }
 
-/* ずっと 置いておく ことばの わく（PopSlot）。自分の 合成レイヤーを 持ちつづけ、出る 動きは
-   Web Animations で この わくに かける。中身は CSS の アニメーションを かけない（iOS の 残像よけ） */
+/* ずっと 置いておく ことばの わく（PopSlot）。出る 動きは Web Animations で この わくに かけるので、
+   中身には CSS の アニメーションを かけない */
 .hud > .pop-slot {
   align-self: stretch;
   display: flex;
