@@ -1,14 +1,18 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { BOOT_STEPS } from './app/bootProgress';
 import { registerPwa } from './app/pwa';
 import { FLAGS } from './state/flags';
+import { useUi } from './state/ui';
 import './styles.css';
 
 // iOS Safari のピンチ・ダブルタップによるページズームを止める（3D 内のピンチはカメラ側で制限付きで扱う）
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 }
+
+useUi.getState().setBootProgress(BOOT_STEPS.started);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

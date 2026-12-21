@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { BOOT_STEPS, stepProgress } from '../app/bootProgress';
 import { useUi } from '../state/ui';
 import { refreshMaterialState } from './renderHealth';
 import { currentTier } from './QualityManager';
@@ -17,12 +18,26 @@ let hdrTarget: THREE.WebGLRenderTarget | null = null;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
+/** 画面に 1 回 描かれるのを 待つ（かくれた タブでは rAF が 来ないので 時間でも 進める） */
+const painted = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => window.setTimeout(resolve, 0));
+    window.setTimeout(resolve, 60);
+  });
+
 /**
  * シーンの シェーダを 作り、1 つずつ 使える 状態に する。
  * - 並列コンパイルに 対応した ブラウザ: 別スレッドの コンパイルが 終わるのを 待つだけ（固まらない）
  * - 対応していない ブラウザ: 1 つ 仕上げる たびに ブラウザに 処理を 返す（長く 固まらず、小さく 分かれる）
  */
 async function warmPrograms(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, alive: () => boolean) {
+  const { ready, setBootProgress } = useUi.getState();
+  if (!ready) {
+    // 起動の とき: 下の compile で しばらく 止まるので、先に ここまでの ％ を 見せる
+    setBootProgress(BOOT_STEPS.mounted);
+    await painted();
+    if (!alive()) return;
+  }
   // 後処理を 通す 画質では、シーンは 画面ではなく 中間の 画像に 描かれる。
   // シェーダは 出力先で 変わるので、同じ 条件で 作る（ちがうと 描く ときに 作りなおしに なる）
   const post = QUALITY[currentTier()].post;
@@ -37,7 +52,9 @@ async function warmPrograms(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera:
   }
   // isReady は three の 型定義に ないが、実体には ある（並列コンパイルの 完了を 返す）
   const programs = [...(gl.info.programs ?? [])] as Array<THREE.WebGLProgram & { isReady?: () => boolean }>;
+  let made = 0;
   for (const program of programs) {
+    setBootProgress(stepProgress(BOOT_STEPS.mounted, BOOT_STEPS.compiled, made++, programs.length));
     // 待っている 間に 捨てられた シェーダは とばす
     if (!program.program) continue;
     while (program.program && program.isReady && !program.isReady()) {
@@ -87,6 +104,7 @@ export function SceneWarmup({ epoch }: { epoch: number }) {
     const done = () => {
       if (!alive || !useUi.getState().compiling) return;
       framesLeft.current = SHOWN_AFTER_FRAMES;
+      useUi.getState().setBootProgress(BOOT_STEPS.compiled);
       useUi.getState().sceneReady();
       // 上で その場で 止めた 描画を もどす（World の frameloop と 同じ 条件。止めた ままに しない）
       const u = useUi.getState();

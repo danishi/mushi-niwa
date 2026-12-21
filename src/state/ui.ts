@@ -64,6 +64,9 @@ export interface UiState {
   compiling: boolean;
   /** 最初の シーンを 描きおえた（起動画面の ボタンを 押せるように する） */
   ready: boolean;
+  /** 起動画面に 出す 読みこみの 進みぐあい（0〜1、`BOOT_STEPS`）。もどらない */
+  bootProgress: number;
+  setBootProgress: (p: number) => void;
   /** シーンの 用意が できた（3D 側から 呼ぶ）。描画を 再開する */
   sceneReady: () => void;
   /** 用意した シーンが 実際に 描かれた（3D 側から 呼ぶ）。ローディングを 消す */
@@ -97,10 +100,15 @@ export const useUi = create<UiState>()((set, get) => ({
   loading: false,
   compiling: true,
   ready: false,
+  // React が 動く 前（スクリプトの ダウンロード）の ぶんは index.html の スクリプトが 数えて いる
+  bootProgress: (globalThis as { __bootProgress?: number }).__bootProgress ?? 0,
+  setBootProgress: (p) => {
+    if (p > get().bootProgress) set({ bootProgress: p });
+  },
   sceneReady: () => set({ compiling: false }),
   sceneShown: () => {
     // 次の 切りかえが もう 始まっていたら、そちらが 終わるまで 出したままに する
-    if (!get().compiling) set({ loading: false, ready: true });
+    if (!get().compiling) set({ loading: false, ready: true, bootProgress: 1 });
   },
   selectedId: null,
   settingsOpen: false,

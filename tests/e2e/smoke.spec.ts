@@ -17,6 +17,31 @@ test('boots, unlocks audio by tap, shows title and opens garden', WIDE, async ({
   expect(errors).toEqual([]);
 });
 
+test('shows the loading percentage while booting', async ({ page }) => {
+  // 起動画面に 出た ％ を ぜんぶ 記録する（index.html の 先置きと React の 入れかわりを またいで）
+  await page.addInitScript(() => {
+    const seen: number[] = [];
+    (window as unknown as { __percents: number[] }).__percents = seen;
+    new MutationObserver(() => {
+      const text = document.querySelector('.boot-percent')?.textContent;
+      const n = text ? parseInt(text, 10) : NaN;
+      if (!Number.isNaN(n) && seen.at(-1) !== n) seen.push(n);
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  // いちばん 大きい ファイルだけ おくらせて、ダウンロードの とちゅうを 見える ように する
+  await page.route(/assets\/r3f-.*\.js/, async (route) => {
+    await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
+  await page.goto(ROOT);
+  await expect(page.getByTestId('boot-tap')).toBeEnabled({ timeout: 40_000 });
+  const seen = await page.evaluate(() => (window as unknown as { __percents: number[] }).__percents);
+  expect(seen).toEqual([...seen].sort((a, b) => a - b));
+  // ダウンロードの とちゅう（〜50%）と、シェーダの 用意（65%〜）の 両方が 出る
+  expect(seen.some((n) => n > 0 && n < 50)).toBe(true);
+  expect(seen.some((n) => n >= 65 && n < 100)).toBe(true);
+});
+
 test('settings are guarded by a parental gate', async ({ page }) => {
   await page.goto(ROOT);
   await page.getByTestId('boot-tap').tap();
