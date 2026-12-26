@@ -9,7 +9,7 @@ import { bodyGeo, mergedGeo, segmentGeo, shapedTube, shapeGeo } from './geom';
 import { Antenna, CompoundEye, Leg, Part, type LegSpec } from './parts';
 
 /**
- * にわの おきゃくさんの 蚊と ハエ（docs/visitors-research-12.md）：ヒトスジシマカ・ヒロズキンバエ。
+ * にわの おきゃくさんの 蚊と ハエ（docs/visitors-research-12.md・-15）：ヒトスジシマカ・ヒロズキンバエ・ツェツェバエ。
  * にわには おとなだけが 来て、幼虫（ボウフラ・ウジ）の すがたは ずかんでだけ 見られる（VISITOR_LARVAE）。
  * ハエ目なので はねは 2 枚。後ろばねは 小さな こん棒（平均棍）に かわって いる。
  * anim.flap: とぶ・はばたく、anim.walk: 歩く、anim.groom: 前あしを すりあわせる
@@ -27,6 +27,7 @@ function DipteranWing({
   size,
   rest,
   beat,
+  lift = 0.06,
 }: {
   anim: AnimRef;
   side: 1 | -1;
@@ -38,6 +39,8 @@ function DipteranWing({
   rest: number;
   /** 1 秒あたりの はばたきの はやさ（見た目の 目安） */
   beat: number;
+  /** とまって いる ときの 先の もちあがり（- で はらに そって さげる） */
+  lift?: number;
 }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(() => {
@@ -46,7 +49,7 @@ function DipteranWing({
     if (!g) return;
     const open = a.flap;
     g.rotation.y = THREE.MathUtils.lerp(rest, 0.25, open);
-    g.rotation.z = open * Math.sin(a.t * beat) * 0.85 + (1 - open) * 0.06;
+    g.rotation.z = open * Math.sin(a.t * beat) * 0.85 + (1 - open) * lift;
   });
   return (
     <group position={[side * position[0], position[1], position[2]]} scale={[side, 1, 1]}>
@@ -430,6 +433,190 @@ export function Uji({ anim }: { anim: AnimRef }) {
             </>
           ) : null}
         </group>
+      ))}
+    </group>
+  );
+}
+
+/* ───────────── ツェツェバエ（docs/visitors-research-15.md） ───────────── */
+
+const TSETSE_LEG: LegSpec = { femur: 0.052, tibia: 0.054, tarsus: 0.045, thick: 0.0085, tarsi: 5 };
+
+/** 舌の ように 長い はね（前の ふちが -y、うしろの ふちが +y） */
+const tsetseWing = (s: THREE.Shape) => {
+  s.moveTo(0, 0.02);
+  s.bezierCurveTo(0.18, 0.17, 0.7, 0.21, 0.94, 0.08);
+  s.bezierCurveTo(1.03, 0.02, 1.0, -0.07, 0.88, -0.11);
+  s.bezierCurveTo(0.6, -0.17, 0.2, -0.12, 0, -0.02);
+};
+const TSETSE_WING_BOX: [number, number, number, number] = [0, -0.15, 1, 0.17];
+
+/** はねの もよう：うすい 茶色に 翅脈。まん中に 手おの（hatchet）の 形の 部屋 */
+function tsetseWingMap() {
+  return paint('tsetseWing', 256, (g, s) => {
+    const X = (x: number) => ((x - TSETSE_WING_BOX[0]) / (TSETSE_WING_BOX[2] - TSETSE_WING_BOX[0])) * s;
+    const Y = (y: number) => (1 - (y - TSETSE_WING_BOX[1]) / (TSETSE_WING_BOX[3] - TSETSE_WING_BOX[1])) * s;
+    g.fillStyle = '#cbbfa8';
+    g.fillRect(0, 0, s, s);
+    const line = (w: number, color: string, pts: Array<[number, number]>, close = false) => {
+      g.strokeStyle = color;
+      g.lineWidth = w;
+      g.lineJoin = 'round';
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
+      if (close) g.closePath();
+      g.stroke();
+    };
+    const vein = '#5a4428';
+    // 前の ふちの 太い 脈
+    line(9, vein, [[0, -0.02], [0.2, -0.1], [0.55, -0.135], [0.88, -0.11], [0.97, -0.04]]);
+    line(3, vein, [[0, 0], [0.25, -0.065], [0.6, -0.1], [0.8, -0.115]]);
+    line(3, vein, [[0, 0.005], [0.3, -0.035], [0.7, -0.06], [0.95, -0.06]]);
+    line(3, vein, [[0.05, 0.02], [0.3, 0.09], [0.5, 0.15]]);
+    line(3, vein, [[0.72, 0.06], [0.86, 0.09], [0.93, 0.08]]);
+    // 手おのの 形の 部屋：つけねがわが 細い 柄、先がわが ひろい 刃
+    const hatchet: Array<[number, number]> = [[0.2, 0.005], [0.42, -0.005], [0.56, -0.05], [0.68, -0.045], [0.72, 0.06], [0.52, 0.065], [0.4, 0.03], [0.2, 0.025]];
+    g.fillStyle = 'rgba(236,228,208,0.8)';
+    g.beginPath();
+    hatchet.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))));
+    g.fill();
+    line(4, vein, hatchet, true);
+  });
+}
+
+/** 触角の えだわかれした 毛（端刺）：1 本の じくの 上がわに こまかい 毛が ならぶ */
+const aristaGeo = () =>
+  mergedGeo('tsetseArista', () => [
+    new THREE.CylinderGeometry(0.0006, 0.0009, 0.028, 4).translate(0, 0.014, 0),
+    ...Array.from({ length: 8 }, (_, i) => new THREE.CylinderGeometry(0.0003, 0.0004, 0.008, 3).translate(0, 0.004, 0).rotateX(-0.9).translate(0, 0.005 + i * 0.0028, 0)),
+  ]);
+
+/** 灰茶色の 吸血バエ。とまると はねを 1 枚の ように かさね、口を まっすぐ 前へ のばす。血を すう ところは 描かない */
+export function Tsetsebae({ anim }: { anim: AnimRef }) {
+  const body = useBodyMotion(anim, 0.5);
+  const thorax = useMemo<MatOpts>(
+    () => ({
+      roughness: 0.7,
+      sheen: 0.4,
+      sheenColor: '#c8bca4',
+      // 灰茶に こい たての すじ（背中は u = 0.5）
+      map: paint('tsetseThorax', 128, (g, s) => {
+        g.fillStyle = '#8c7c64';
+        g.fillRect(0, 0, s, s);
+        for (const [u, w] of [[0.44, 0.022], [0.56, 0.022], [0.35, 0.035], [0.65, 0.035]] as const) {
+          g.fillStyle = 'rgba(58,44,30,0.75)';
+          g.fillRect((u - w / 2) * s, s * 0.12, w * s, s * 0.3);
+          g.fillRect((u - w / 2) * s, s * 0.5, w * s, s * 0.34);
+        }
+      }),
+    }),
+    [],
+  );
+  const abdomen = useMemo<MatOpts>(
+    () => ({
+      roughness: 0.55,
+      clearcoat: 0.25,
+      // 黄土色の 節ごとに こげ茶の 帯。まん中は とぎれる
+      map: paint('tsetseAbdomen', 256, (g, s) => {
+        for (let y = 0; y < s; y++) {
+          const v = 1 - (y + 0.5) / s;
+          const t = (0.5 - 0.5 * Math.cos(Math.PI * v)) * 6;
+          const f = 1 - (t % 1);
+          for (let x = 0; x < s; x += 2) {
+            const u = (x + 0.5) / s;
+            const mid = Math.abs(u - 0.5);
+            const dark = t < 5 && f < 0.6 && mid > 0.035 + f * 0.03 && mid < 0.23;
+            g.fillStyle = dark ? '#4e3a26' : '#b8945c';
+            g.fillRect(x, y, 2, 1);
+          }
+        }
+      }),
+    }),
+    [],
+  );
+  const wingMat = useMemo(() => mat('#ffffff', { map: tsetseWingMap(), opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, roughness: 0.25 }), []);
+  const bristle = useMemo(() => mat('#241a12', { roughness: 0.5 }), []);
+  return (
+    <group ref={body} position={[0, 0.015, 0]}>
+      <Part
+        geometry={bodyGeo('tsetseThorax', [[-0.012, 0.016, 0.028, -0.012], [0.006, 0.036, 0.044, -0.025], [0.036, 0.042, 0.05, -0.028], [0.066, 0.036, 0.043, -0.022], [0.082, 0.018, 0.026, -0.01]], { nt: 2.4 })}
+        color="#ffffff"
+        surface={thorax}
+        position={[0, 0.05, 0]}
+        castShadow
+      />
+      <M color="#94846a" surface={{ roughness: 0.7 }} position={[0, 0.082, -0.01]} scale={[0.021, 0.01, 0.014]} />
+      <mesh
+        geometry={bristleGeo('tsetseThorax', [[-0.024, 0.092, 0.05, 0.7], [0.024, 0.092, 0.05, 0.7], [-0.032, 0.086, 0.025, 0.8], [0.032, 0.086, 0.025, 0.8], [-0.012, 0.09, -0.012, 1.1], [0.012, 0.09, -0.012, 1.1]], 0.013)}
+        material={bristle}
+      />
+      {/* はら：平たい たまご形 */}
+      <Part
+        geometry={bodyGeo('tsetseAbdomen', [[-0.135, 0.004, 0.006, -0.004], [-0.125, 0.022, 0.018, -0.012], [-0.09, 0.042, 0.028, -0.02], [-0.05, 0.046, 0.032, -0.024], [-0.015, 0.034, 0.028, -0.02], [0, 0.018, 0.018, -0.012]], { segs: [-0.13, -0.004, 6, 0.05] })}
+        color="#ffffff"
+        surface={abdomen}
+        position={[0, 0.046, 0]}
+        castShadow
+      />
+      {/* あたま：左右の 目は はなれて いる */}
+      <Part geometry={GEO.sphere()} color="#9c8c70" surface={{ roughness: 0.6, sheen: 0.6, sheenColor: '#e0d8c0' }} position={[0, 0.054, 0.098]} scale={[0.036, 0.034, 0.021]} castShadow />
+      {[1, -1].map((s) => (
+        <group key={s}>
+          <CompoundEye position={[s * 0.026, 0.057, 0.1]} size={[0.015, 0.029, 0.02]} color="#4a2a1e" />
+          <M color="#8a744e" position={[s * 0.006, 0.053, 0.119]} rotation={[0.25, 0, s * 0.1]} scale={[0.0036, 0.013, 0.0036]} />
+          <group position={[s * 0.008, 0.058, 0.121]} rotation={[0.9, 0, -s * 0.8]}>
+            <mesh geometry={aristaGeo()} material={bristle} />
+          </group>
+        </group>
+      ))}
+      {/* 口：つけねが まるく ふくらみ、細長く まっすぐ 前へ。わきの ひげ（さや）が そえられる */}
+      <M color="#6a4e30" surface={SURF.chitin(0.4)} position={[0, 0.03, 0.108]} scale={[0.0085, 0.0085, 0.012]} />
+      <Part geometry={sharedGeo('tsetseProboscis', () => shapedTube([[0, 0.03, 0.108], [0, 0.031, 0.15], [0, 0.033, 0.188]], (t) => [0.0036 - t * 0.0018, 0.0036 - t * 0.0018], 10, 8))} color="#4a3420" surface={SURF.chitin(0.5)} />
+      {[1, -1].map((s) => (
+        <Part key={s} geometry={sharedGeo(`tsetsePalp:${s}`, () => shapedTube([[s * 0.004, 0.034, 0.11], [s * 0.0044, 0.035, 0.15], [s * 0.004, 0.0365, 0.182]], () => [0.0022, 0.003], 8, 6))} color="#7a6040" />
+      ))}
+      {/* はね：とまると 左右が ぴったり かさなる（左を すこし 上に） */}
+      {[1, -1].map((s) => (
+        <group key={s}>
+          <DipteranWing anim={anim} side={s as 1 | -1} geo={shapeGeo('tsetseWing', tsetseWing)} material={wingMat} position={[0.008, s > 0 ? 0.087 : 0.0905, 0.036]} size={[0.215, 0.25]} rest={Math.PI / 2} beat={100} lift={-0.07} />
+          <Haltere anim={anim} side={s as 1 | -1} position={[0.034, 0.066, -0.006]} size={0.014} color="#e0d8a8" />
+        </group>
+      ))}
+      {[0, 1, 2].map((p) =>
+        [1, -1].map((s) => <Leg key={`${p}${s}`} position={[s * 0.024, 0.032, 0.072 - p * 0.03]} side={s as 1 | -1} pair={p} spec={TSETSE_LEG} color="#9a7848" anim={anim} spread={0.35} />),
+      )}
+    </group>
+  );
+}
+
+/** ツェツェバエの 幼虫（ずかんでだけ）：クリーム色の ころんと した たる形。おしりに 黒い こぶが 2 つ（息を する ところ） */
+export function TsetseLarva({ anim }: { anim: AnimRef }) {
+  const flex = useRef<THREE.Group>(null);
+  const skin = useMemo<MatOpts>(() => ({ ...SURF.softSkin(), roughness: 0.35 }), []);
+  useFrame(() => {
+    const a = anim.current;
+    const g = flex.current;
+    if (!g) return;
+    // 土に もぐる ときの ように、のびたり ちぢんだり
+    const w = Math.sin(a.t * 3) * (0.02 + a.walk * 0.1) - a.startle * 0.1;
+    g.scale.set(1 - w * 0.5, 1 - w * 0.5, 1 + w);
+    g.rotation.y = a.look * 0.15 + Math.sin(a.t * 1.5) * 0.05 * a.walk;
+  });
+  return (
+    <group ref={flex}>
+      <Part
+        geometry={bodyGeo(
+          'tsetseLarva',
+          [[-0.152, 0, 0.056, 0.05], [-0.148, 0.03, 0.082, 0.022], [-0.125, 0.056, 0.108, 0.004], [-0.06, 0.068, 0.124, 0], [0.02, 0.066, 0.12, 0], [0.09, 0.05, 0.098, 0.004], [0.135, 0.028, 0.07, 0.014], [0.155, 0.012, 0.052, 0.026], [0.16, 0, 0.042, 0.036]],
+          { segs: [-0.148, 0.15, 11, 0.07], rings: 90, radial: 32 },
+        )}
+        color="#f0e6cc"
+        surface={skin}
+        castShadow
+      />
+      {/* 黒い こぶ 2 つ */}
+      {[1, -1].map((s) => (
+        <Part key={s} geometry={GEO.sphere()} color="#1c1614" surface={SURF.granular(0.6)} position={[s * 0.024, 0.062, -0.153]} scale={[0.021, 0.024, 0.02]} castShadow />
       ))}
     </group>
   );

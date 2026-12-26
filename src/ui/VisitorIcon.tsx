@@ -609,6 +609,36 @@ const DRAW: Record<VisitorId, ReactElement> = {
       <path d="M50 32 V38" stroke="#d0b040" strokeWidth={3} strokeLinecap="round" />
     </g>
   ),
+  tsetsebae: (
+    <g>
+      {/* 上から 見た すがた（上が 頭）。はねは 1 まいの ように ぴったり かさなり、口は まっすぐ 前へ */}
+      <path d="M40 46 L24 38 L16 48 M60 46 L76 38 L84 48 M40 52 L22 60 L16 72 M60 52 L78 60 L84 72 M42 58 L28 76 L26 90 M58 58 L72 76 L74 90" fill="none" stroke="#9a7848" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M50 24 V4" stroke="#4a3420" strokeWidth={3} strokeLinecap="round" />
+      <ellipse cx="50" cy="66" rx="15" ry="20" fill="#b8945c" {...S} />
+      {[56, 64, 72].map((y) => (
+        <path key={y} d={`M38 ${y} H47 M53 ${y} H62`} stroke="#4e3a26" strokeWidth={4} />
+      ))}
+      <ellipse cx="50" cy="42" rx="15" ry="13" fill="#8c7c64" {...S} />
+      <path d="M45 34 V50 M55 34 V50" stroke="#4e3a26" strokeWidth={2.2} strokeLinecap="round" />
+      <path d="M44 44 C32 58 34 88 48 96 C62 92 66 60 56 44 Z" fill="#d8ccb4" fillOpacity={0.72} {...S} strokeWidth={2.2} />
+      <path d="M50 50 L48 66 L43 76 L54 80 L55 66 Z" fill="none" stroke="#5a4428" strokeWidth={2} strokeLinejoin="round" />
+      <ellipse cx="50" cy="26" rx="13" ry="8" fill="#a8987c" {...S} strokeWidth={2.5} />
+      <ellipse cx="40" cy="25" rx="5" ry="7.5" fill="#5a2e20" {...S} strokeWidth={2} />
+      <ellipse cx="60" cy="25" rx="5" ry="7.5" fill="#5a2e20" {...S} strokeWidth={2} />
+    </g>
+  ),
+  kuwaedashaku: (
+    <g>
+      {/* 横から 見た しゃくとり歩き（右が 頭）。はっぱの ついた 小枝の 上で U の字 */}
+      <path d="M4 86 L96 82" stroke="#6a4e30" strokeWidth={6} strokeLinecap="round" />
+      <path d="M88 82 Q90 66 99 64 Q99 78 88 82 Z" fill="#7aa83e" {...S} strokeWidth={2} />
+      <path d="M12 76 L22 76 C34 76 28 22 48 22 C68 22 58 74 70 74 L84 73" fill="none" stroke="#4a3b2a" strokeWidth={17} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12 76 L22 76 C34 76 28 22 48 22 C68 22 58 74 70 74 L84 73" fill="none" stroke="#9a7e5e" strokeWidth={11.5} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M25 69 L34 71 M28 52 L38 54 M32 34 L42 39 M47 17 V28 M63 35 L54 39 M66 53 L57 55 M70 68 L66 78" stroke="#54402c" strokeWidth={2} strokeLinecap="round" />
+      <path d="M14 80 V85 M24 80 V85 M72 79 L73 84 M78 79 L79 84 M84 78 L85 83" stroke="#4a3b2a" strokeWidth={3} strokeLinecap="round" />
+      <circle cx="87" cy="71" r="1.8" fill="#14100c" />
+    </g>
+  ),
   kirigirisu: (
     <g>
       <path d="M42 46 L26 76 L22 96 M58 46 L74 76 L78 96" fill="none" stroke="#7ea442" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />

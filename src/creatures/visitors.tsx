@@ -14,7 +14,8 @@ import { Dangomushi, Mimizu, Yakeyasude } from './soil';
 import { Afurikamitsubachi, Amagaeru, Kirigirisu, Konohamushi, Mitsubachi, Tamamushi } from './familiar';
 import { MiyamaKuwagata } from './kuwagata';
 import { Iraga, IragaLarva, Oosukashiba, OosukashibaLarva, SaddlebackLarva, SaddlebackMoth, Yonagunisan, YonagunisanLarva } from './moths';
-import { Boufura, Hirozukinbae, Hitosujishimaka, Uji } from './flies';
+import { Boufura, Hirozukinbae, Hitosujishimaka, Tsetsebae, TsetseLarva, Uji } from './flies';
+import { KuwaedashakuLarva, KuwaedashakuMoth } from './inchworm';
 import { Madani, MadaniFed, Yamabiru, YamabiruFed } from './parasites';
 
 /**
@@ -1770,6 +1771,9 @@ export const VISITOR_MODELS = {
   yakeyasude: Yakeyasude,
   yamabiru: Yamabiru,
   madani: Madani,
+  tsetsebae: Tsetsebae,
+  // シャクトリムシも 幼虫の すがたで 来る
+  kuwaedashaku: KuwaedashakuLarva,
 } as const;
 
 /** ガ・蚊・ハエの 幼虫（ずかんでだけ 見られる。にわには おとなだけが 来る） */
@@ -1779,11 +1783,13 @@ export const VISITOR_LARVAE: Partial<Record<VisitorId, (p: { anim: AnimRef }) =>
   iraga: IragaLarva,
   hitosujishimaka: Boufura,
   hirozukinbae: Uji,
+  tsetsebae: TsetseLarva,
 };
 
 /** 幼虫の すがたで 来る 子の おとな（ずかんでだけ 見られる） */
 export const VISITOR_ADULTS: Partial<Record<VisitorId, (p: { anim: AnimRef }) => ReactElement>> = {
   saddleback: SaddlebackMoth,
+  kuwaedashaku: KuwaedashakuMoth,
 };
 
 /** 血を すって ふくらんだ すがた（ヤマビル・マダニ。ずかんでだけ 見られる） */

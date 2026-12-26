@@ -125,6 +125,7 @@ describe('quiz', () => {
           expect(VISITORS[id].abroad).toBeUndefined();
           // さわると くさい しるを 出す ヤスデも、さわって よい 子には しない
           expect(VISITORS[id].irritant).toBeUndefined();
+          expect(VISITORS[id].touchUnsure).toBeUndefined();
         }
       }
     }

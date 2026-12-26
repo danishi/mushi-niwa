@@ -47,7 +47,7 @@ const NO_GESTURES: Gesture[] = [];
 /** いかくで 後ろあしを つかって はらの 毛を とばす タランチュラ */
 const HAIR_KICKERS = new Set<VisitorId>(['ruburon', 'tarantula']);
 /** ゆっくり はう 子（ちかくから 来て、歩みも おそい） */
-const CRAWLERS = new Set<VisitorId>(['katatsumuri', 'mimizu', 'saddleback', 'yakeyasude', 'yamabiru', 'madani']);
+const CRAWLERS = new Set<VisitorId>(['katatsumuri', 'mimizu', 'saddleback', 'yakeyasude', 'yamabiru', 'madani', 'kuwaedashaku']);
 /** いる 間は ちょこちょこ 歩かず、その場に すわって いる 子（カエル） */
 const SITTERS = new Set<VisitorId>(['amagaeru']);
 /** いる 間 ずっと 風に ゆれる 葉の まねを する 子（コノハムシ） */
@@ -57,7 +57,7 @@ const WING_SHOWERS = new Set<VisitorId>(['yonagunisan']);
 /** 何びきかの 群れで 来る 子（当たり判定を 大きく する） */
 const SWARMS = new Set<VisitorId>(['afurikamitsubachi']);
 /** 上の 段に とんで 来て とまり、とんで 帰る 子（ハエ） */
-const LANDERS = new Set<VisitorId>(['hirozukinbae']);
+const LANDERS = new Set<VisitorId>(['hirozukinbae', 'tsetsebae']);
 /** 空中で こまかく 向きを かえながら ふらふら 飛ぶ 子（蚊） */
 const JITTERY = new Set<VisitorId>(['hitosujishimaka']);
 /** 鳴く 間隔（秒） */
@@ -224,8 +224,8 @@ function Visitor({ id, at, onGone }: { id: VisitorId; at: V3; onGone: () => void
         const dx = target.x - g.position.x;
         const dz = target.z - g.position.z;
         if (dx * dx + dz * dz > 0.0004) g.rotation.y = THREE.MathUtils.damp(g.rotation.y, Math.atan2(dx, dz), 6, dt);
-      } else if (id === 'guntaiari' || id === 'mimizu' || id === 'yakeyasude' || id === 'yamabiru') {
-        // 行列は 来た ときの 向きの まま 横切りつづける。ミミズ・ヤスデ・ヒルも 横を むいた まま（長い からだが よく 見える）
+      } else if (id === 'guntaiari' || id === 'mimizu' || id === 'yakeyasude' || id === 'yamabiru' || id === 'kuwaedashaku') {
+        // 行列は 来た ときの 向きの まま 横切りつづける。ミミズ・ヤスデ・ヒル・シャクトリムシも 横を むいた まま（長い からだが よく 見える）
       } else if (JITTERY.has(id)) {
         // 蚊は ちょこちょこ 向きを かえる
         g.rotation.y = THREE.MathUtils.damp(g.rotation.y, Math.sin(a.t * 1.7) * 1.1 + Math.sin(a.t * 4.1) * 0.4, 4, dt);

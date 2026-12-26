@@ -1,6 +1,6 @@
 /**
  * にわに ときどき 来る「おきゃくさん」。育てる ことは できないが、見つけて タップすると ずかんに のる。
- * 事実は docs/visitors-research.md（-2〜-14 も）の 出典つき 調査に もとづく。
+ * 事実は docs/visitors-research.md（-2〜-15 も）の 出典つき 調査に もとづく。
  */
 export type VisitorId =
   | 'shiokara'
@@ -50,7 +50,9 @@ export type VisitorId =
   | 'saddleback'
   | 'yakeyasude'
   | 'yamabiru'
-  | 'madani';
+  | 'madani'
+  | 'tsetsebae'
+  | 'kuwaedashaku';
 
 export interface VisitorDef {
   id: VisitorId;
@@ -73,7 +75,7 @@ export interface VisitorDef {
   facts: string[];
   /** 幼虫の 豆知識（ガ・蚊・ハエ。幼虫の すがたは ずかんでだけ 見られる。モデルは VISITOR_LARVAE） */
   larvaFacts?: string[];
-  /** 幼虫の すがたで 来る 子（サドルバックキャタピラー）の おとなの 豆知識（ずかんでだけ 見られる。モデルは VISITOR_ADULTS） */
+  /** 幼虫の すがたで 来る 子（サドルバックキャタピラー・クワエダシャク）の おとなの 豆知識（ずかんでだけ 見られる。モデルは VISITOR_ADULTS） */
   adultFacts?: string[];
   /** 血を すって ふくらんだ すがたの 豆知識（ヤマビル・マダニ。ずかんでだけ 見られる。モデルは VISITOR_FED） */
   fedFacts?: string[];
@@ -85,6 +87,8 @@ export interface VisitorDef {
   safety?: true | 'larva';
   /** さわると くさい・しげきの ある しるを 出す 子（ヤスデ）。「さわっちゃ いけない」クイズで さわって よい 子に しない */
   irritant?: true;
+  /** さわって よいか 出典で 確かめられて いない 子（シャクトリムシ）。「さわっちゃ いけない」クイズでは 正解にも、さわって よい 子にも しない */
+  touchUnsure?: true;
   /** 日本には すんで いない 子の 説明（ずかんに 出す。ルビ記法） */
   abroad?: string;
   /** 大人向けの 注意（ずかんの「おとなの かたへ」に 出す） */
@@ -1397,6 +1401,81 @@ export const VISITORS: Record<VisitorId, VisitorDef> = {
     ],
   },
 
+  tsetsebae: {
+    id: 'tsetsebae',
+    name: 'ツェツェバエ',
+    kana: 'つぇつぇばえ',
+    scientific: 'Glossina morsitans',
+    where: 'ground',
+    react: 'fly',
+    flier: true,
+    time: 'day',
+    facts: [
+      'ひとや どうぶつの ちを すう ハエだよ。びょうきを うつす ことも あるから、がいこくで みつけても さわらないで、おとなに しらせてね',
+      'とまると、2まいの はねを ハサミの ように ぴったり かさねるよ。ほかの ハエと みわける めじるしなんだ',
+      'かは メスだけが ちを すうけど、ツェツェバエは オスも メスも ちだけを のんで いきて いるよ',
+      'しまもようの ところには とまりにくいんだって。シマウマの しましまは、ハエよけに なって いるのかも しれないね',
+    ],
+    larvaFacts: [
+      '{幼虫|ようちゅう}は おかあさんの おなかの なかで、おちちの ような えいようを もらって そだつよ。ハエなのに めずらしいんだ',
+      '1かいに うまれるのは 1ぴきだけ。おかあさんと おなじくらい おおきく なってから うまれて くるよ',
+      'うまれると すぐに つちに もぐって、かたい からの さなぎに なるよ。1かげつくらいで ハエに なるんだ',
+      'おしりの くろい 2つの こぶは、いきを する ための ところだよ',
+    ],
+    safety: true,
+    abroad: 'アフリカなどの あつい くにに すむ ハエだよ。にほんには いないんだ',
+    caution:
+      'おもにサハラ以南のアフリカにすむ吸血性のハエで、日本には分布しません。雌雄とも昼に血を吸い、「アフリカ睡眠病」（アフリカトリパノソーマ症）の病原体を運ぶことがあります。対策が進み、この20年ほどで新しい患者は約97%減りました（WHO、2023年）。予防のワクチンや薬はなく、流行地域へ旅行するときは、中くらいの厚さの生地の長袖・長ズボンを着ること、明るい色やとても濃い色を避けて中間色の服を選ぶこと、茂みに近づかないこと、車に乗る前に中を確かめることがすすめられています。虫よけ剤はあまり効きません。渡航後に発熱などがあれば、渡航先を伝えて医療機関を受診してください。',
+    color: '#8a7458',
+    // ほんとうは 7.5〜14mm。上の 段で 見つけやすい 大きさに する
+    scale: 3.0,
+    sources: [
+      'https://www.fao.org/4/i0535e/i0535e01.pdf',
+      'https://www.fao.org/4/i0535e/i0535e02.pdf',
+      'https://animaldiversity.org/accounts/Glossina_morsitans/',
+      'https://ja.wikipedia.org/wiki/%E3%83%84%E3%82%A7%E3%83%84%E3%82%A7%E3%83%90%E3%82%A8',
+      'https://en.wikipedia.org/wiki/Tsetse_fly',
+      'https://www.nature.com/articles/ncomms4535',
+      'https://www.cdc.gov/sleeping-sickness/prevention/index.html',
+      'https://www.who.int/news-room/fact-sheets/detail/trypanosomiasis-human-african-(sleeping-sickness)',
+    ],
+  },
+
+  kuwaedashaku: {
+    id: 'kuwaedashaku',
+    name: 'クワエダシャク',
+    kana: 'くわえだしゃく',
+    scientific: 'Phthonandria atrilineata',
+    where: 'ground',
+    react: 'curl',
+    flier: false,
+    time: 'any',
+    facts: [
+      'シャクトリムシの なかまだよ。からだを まげて のばして、ゆびで ながさを はかる ように あるくんだ',
+      'クワの えだに そっくり！ おしりの あしで つかまって、からだを ぴんと のばして えだの まねを するよ',
+      'むかし、えだと まちがえて「どびん」を かけたら、おちて われちゃった。だから「どびんわり」とも よばれるんだって',
+      'おなかの あしが すくなくて、うしろに 2くみだけ。だから まんなかを もちあげて あるくんだよ',
+      'クワの はっぱを たべるよ。ふゆは {幼虫|ようちゅう}の まま、えだの さきで じっと して いるんだ',
+    ],
+    adultFacts: [
+      'おとなは ガに なるよ。はねは ちゃいろの まだらで、きの かわに そっくりなんだ',
+      'はねを ひろげると 4〜5センチくらい。なつから あきに みられるよ',
+      '{幼虫|ようちゅう}は じめんで おちばを つづって まゆを つくり、その なかで さなぎに なるよ',
+    ],
+    touchUnsure: true,
+    caution:
+      'シャクガ科のガの幼虫で、いわゆるシャクトリムシです。北海道から九州までの平地や丘陵のクワの木で見られ、養蚕がさかんだった時代にはクワ畑の害虫とされました。年に2回発生し、幼虫で冬を越します。終齢幼虫は6.5cmほどになります。「土瓶割り」は、枝に化けたシャクトリムシに土瓶を掛けて割ったという言い伝えによる呼び名です。種類のわからないイモムシ・ケムシには毒を持つものもいるので、お子さまには素手でさわらないよう伝えてください。',
+    color: '#8a7058',
+    scale: 2.1,
+    sources: [
+      'https://www.insects.jp/kon-gakuwaeda.htm',
+      'https://www.imokatsu.com/imo-kuwaedashaku.htm',
+      'https://www.kawaranbe.net/series/tenryu/topic022/',
+      'https://www.forest-akita.jp/data/konchu/56-ga3/ga3.html',
+      'https://ja.wikipedia.org/wiki/%E3%82%B7%E3%83%A3%E3%82%AF%E3%82%AC',
+      'https://en.wikipedia.org/wiki/Geometer_moth',
+    ],
+  },
 };
 
 export const VISITOR_ORDER: VisitorId[] = [
@@ -1405,6 +1484,7 @@ export const VISITOR_ORDER: VisitorId[] = [
   'yonagunisan',
   'iraga',
   'saddleback',
+  'kuwaedashaku',
   'shiokara',
   'akiakane',
   'oniyanma',
@@ -1423,6 +1503,7 @@ export const VISITOR_ORDER: VisitorId[] = [
   'afurikamitsubachi',
   'oosuzumebachi',
   'hirozukinbae',
+  'tsetsebae',
   'hitosujishimaka',
   'kurooari',
   'hiari',

@@ -65,6 +65,8 @@ export const VISITOR_RACE: Record<VisitorId, RacerTraits | null> = {
   iraga: { style: 'fly' },
   // イラガの なかまの 幼虫は ナメクジの ように すべって すすむ
   saddleback: { style: 'slow' },
+  // シャクトリムシは からだを まげて のばして すすむ
+  kuwaedashaku: { style: 'slow' },
   shiokara: { style: 'fly' },
   akiakane: { style: 'fly' },
   oniyanma: { style: 'fly', pace: 1.04 },
@@ -86,6 +88,8 @@ export const VISITOR_RACE: Record<VisitorId, RacerTraits | null> = {
   // 蚊も ハエも ふだんは 花の みつを すう
   hitosujishimaka: { style: 'fly', nectar: true },
   hirozukinbae: { style: 'fly', nectar: true },
+  // ツェツェバエは オスも メスも 血だけを のむ（みつは すわない）
+  tsetsebae: { style: 'fly' },
   kurooari: { style: 'walk' },
   hiari: { style: 'walk' },
   hakiriari: { style: 'walk' },

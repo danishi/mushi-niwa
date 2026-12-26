@@ -201,4 +201,23 @@ describe('garden visitors', () => {
       expect(visitorsAt(true)).toContain(v.id);
     }
   });
+  it('adds a tsetse fly and an inchworm that visits as a caterpillar', () => {
+    // ツェツェバエは アフリカの 吸血バエ。昼に とんで 来る。見つけた ときは まず「さわらないで」、幼虫は ずかんでだけ
+    const ts = VISITORS.tsetsebae;
+    expect(ts).toMatchObject({ where: 'ground', react: 'fly', flier: true, time: 'day', safety: true });
+    expect(ts.abroad).toMatch(/アフリカ/);
+    expect(ts.caution).toMatch(/睡眠病/);
+    expect(discoveryFact(ts)).toMatch(/さわらないで/);
+    expect(ts.facts.join('')).toMatch(/オスも メスも/);
+    expect(ts.larvaFacts!.join('')).toMatch(/1ぴきだけ/);
+    expect(visitorsAt(true)).not.toContain('tsetsebae');
+    // クワエダシャク（シャクトリムシ）は 幼虫の すがたで 来て、さわると 小枝の まね。おとなの ガは ずかんでだけ
+    const kw = VISITORS.kuwaedashaku;
+    expect(kw).toMatchObject({ where: 'ground', react: 'curl', flier: false, touchUnsure: true });
+    expect(discoveryFact(kw)).toMatch(/シャクトリムシ/);
+    expect(kw.facts.join('')).toMatch(/どびんわり/);
+    expect(kw.larvaFacts).toBeUndefined();
+    expect(kw.adultFacts!.length).toBeGreaterThan(0);
+    expect(kw.abroad).toBeUndefined();
+  });
 });
