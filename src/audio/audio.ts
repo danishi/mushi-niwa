@@ -48,6 +48,12 @@ export type { BgmMood } from './bgm';
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
+/**
+ * 読み上げの 声の 大きさ。chibi-tts の 音は ほぼ めいっぱい（平均 -16dB・ピーク -0.4dB）で 出て くるので しぼる。
+ * 効果音（平均 -31dB・大きい ところで -26dB）より すこし 大きい くらいに そろえる。
+ */
+const VOICE_GAIN = 0.35;
+
 class AudioEngine {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -127,7 +133,7 @@ class AudioEngine {
     if (!this.ctx || this.ctx.state !== 'running') return null;
     if (!this.voiceGain) {
       this.voiceGain = this.ctx.createGain();
-      this.voiceGain.gain.value = 1;
+      this.voiceGain.gain.value = VOICE_GAIN;
       this.voiceGain.connect(this.master);
     }
     return { ctx: this.ctx, out: this.voiceGain };

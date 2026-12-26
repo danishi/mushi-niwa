@@ -37,6 +37,8 @@ function speakSystem(text: string) {
   u.lang = 'ja-JP';
   u.rate = 0.95;
   u.pitch = 1.15;
+  // chibi-tts の 声と 同じく、ほかの 音に くらべて 大きすぎない ように
+  u.volume = 0.5;
   const v = pickVoice();
   if (v) u.voice = v;
   synth.speak(u);
